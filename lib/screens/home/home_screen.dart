@@ -1,4 +1,8 @@
-import 'package:brote/core/routes.dart';
+import 'package:brote/screens/tarea_form_screen.dart';
+import 'package:brote/screens/tareas_screen.dart';
+import 'package:brote/widgets/common/placeholder_tab.dart';
+import 'package:brote/widgets/home/home_bottom_nav.dart';
+import 'package:brote/widgets/home/home_drawer.dart';
 import 'package:material_ui/material_ui.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -11,144 +15,52 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
-  static const List<String> _titles = [
+  static const _titulos = [
     'Agenda',
     'Clientes',
-    'Catálogo de Tareas',
+    'Tareas',
   ];
 
-  void _mostrarProximamente(String seccion) {
-    Navigator.pop(context); // Cierra el Drawer
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$seccion estará disponible próximamente'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
+  static const _pantallas = [
+    PlaceholderTab(icono: '📅', titulo: 'Agenda'),
+    PlaceholderTab(icono: '🏡', titulo: 'Clientes'),
+    TareasScreen(),
+  ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          _titles[_selectedIndex],
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-      ),
-      drawer: Drawer(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            DrawerHeader(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Text('🌿', style: TextStyle(fontSize: 36)),
-                  SizedBox(height: 8),
-                  Text(
-                    'Brote',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+        title: Text(_titulos[_selectedIndex]),
+        actions: [
+          if (_selectedIndex == 2)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: FilledButton.tonalIcon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const TareaFormScreen(),
                     ),
-                  ),
-                  Text(
-                    'Agenda de Jardinería',
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                ],
+                  );
+                },
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Nueva'),
               ),
             ),
-            ListTile(
-              leading: const Text('🔧', style: TextStyle(fontSize: 22)),
-              title: const Text('Herramientas y maquinaria'),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushNamed(context, AppRoutes.herramientas);
-              },
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Text('👷', style: TextStyle(fontSize: 22)),
-              title: const Text('Trabajadores / Ayudantes'),
-              subtitle: const Text('Próximamente'),
-              onTap: () => _mostrarProximamente('Trabajadores / Ayudantes'),
-            ),
-            ListTile(
-              leading: const Text('💰', style: TextStyle(fontSize: 22)),
-              title: const Text('Balance y Gastos'),
-              subtitle: const Text('Próximamente'),
-              onTap: () => _mostrarProximamente('Balance y Gastos'),
-            ),
-            ListTile(
-              leading: const Text('☁️', style: TextStyle(fontSize: 22)),
-              title: const Text('Copia de seguridad'),
-              subtitle: const Text('Próximamente'),
-              onTap: () => _mostrarProximamente('Copia de seguridad'),
-            ),
-          ],
-        ),
-      ),
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: const [
-          _PlaceholderTab(icono: '📅', titulo: 'Agenda'),
-          _PlaceholderTab(icono: '🏡', titulo: 'Clientes'),
-          _PlaceholderTab(icono: '🌿', titulo: 'Catálogo de Tareas'),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      drawer: const HomeDrawer(),
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: _pantallas,
+      ),
+      bottomNavigationBar: HomeBottomNav(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {
           setState(() => _selectedIndex = index);
         },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
-            label: 'Agenda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.people_outline),
-            selectedIcon: Icon(Icons.people),
-            label: 'Clientes',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.grass_outlined),
-            selectedIcon: Icon(Icons.grass),
-            label: 'Tareas',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PlaceholderTab extends StatelessWidget {
-  final String icono;
-  final String titulo;
-
-  const _PlaceholderTab({required this.icono, required this.titulo});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(icono, style: const TextStyle(fontSize: 48)),
-          const SizedBox(height: 12),
-          Text(
-            titulo,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-        ],
       ),
     );
   }

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:brote/data/app_database.dart';
 import 'package:brote/providers/herramientas_provider.dart';
-import 'package:brote/widgets/herramienta_form_dialog.dart';
+import 'package:brote/widgets/common/herramienta_form_dialog.dart';
 
 class HerramientasScreen extends StatelessWidget {
   const HerramientasScreen({super.key});
