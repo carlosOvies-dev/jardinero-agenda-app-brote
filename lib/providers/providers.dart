@@ -19,10 +19,11 @@ List<SingleChildWidget> buildAppProviders(AppDatabase db) {
       create: (_) => TareasProvider(TareasService(db)),
     ),
     ChangeNotifierProvider(
-      create: (_) => HerramientasProvider(HerramientasService(db)),
+      create: (_) => HerramientasProvider(HerramientasService(db))..cargarHerramientas(),
     ),
     ChangeNotifierProvider(
       create: (_) => CitasProvider(CitasService(db)),
     ),
+    
   ];
 }
