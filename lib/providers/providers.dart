@@ -16,7 +16,7 @@ List<SingleChildWidget> buildAppProviders(AppDatabase db) {
       create: (_) => ClientesProvider(ClientesService(db)),
     ),
     ChangeNotifierProvider(
-      create: (_) => TareasProvider(TareasService(db)),
+      create: (_) => TareasProvider(TareasService(db))..cargarTareas(),
     ),
     ChangeNotifierProvider(
       create: (_) => HerramientasProvider(HerramientasService(db))..cargarHerramientas(),
