@@ -1,3 +1,4 @@
+import 'package:brote/core/routes.dart';
 import 'package:material_ui/material_ui.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -67,8 +68,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ListTile(
               leading: const Text('🔧', style: TextStyle(fontSize: 22)),
               title: const Text('Herramientas y maquinaria'),
-              subtitle: const Text('Próximamente (Issue #4)'),
-              onTap: () => _mostrarProximamente('Herramientas y maquinaria'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushNamed(context, AppRoutes.herramientas);
+              },
             ),
             const Divider(),
             ListTile(
