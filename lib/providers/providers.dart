@@ -13,7 +13,7 @@ import 'package:brote/services/tareas_service.dart';
 List<SingleChildWidget> buildAppProviders(AppDatabase db) {
   return [
     ChangeNotifierProvider(
-      create: (_) => ClientesProvider(ClientesService(db)),
+      create: (_) => ClientesProvider(ClientesService(db))..cargarClientes(),
     ),
     ChangeNotifierProvider(
       create: (_) => TareasProvider(TareasService(db))..cargarTareas(),
