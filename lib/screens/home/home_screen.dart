@@ -6,6 +6,7 @@ import 'package:brote/widgets/common/placeholder_tab.dart';
 import 'package:brote/widgets/home/home_bottom_nav.dart';
 import 'package:brote/widgets/home/home_drawer.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:brote/screens/agenda_screen.dart';
 
 class _HomeTab {
   final String titulo;
@@ -32,7 +33,7 @@ class _HomeTabConfig {
   static final lista = <_HomeTab>[
     const _HomeTab(
       titulo: 'Agenda',
-      pantalla: PlaceholderTab(icono: '📅', titulo: 'Agenda'),
+      pantalla: const AgendaScreen(),
     ),
     _HomeTab(
       titulo: 'Clientes',
