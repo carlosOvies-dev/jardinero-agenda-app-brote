@@ -22,7 +22,7 @@ List<SingleChildWidget> buildAppProviders(AppDatabase db) {
       create: (_) => HerramientasProvider(HerramientasService(db))..cargarHerramientas(),
     ),
     ChangeNotifierProvider(
-      create: (_) => CitasProvider(CitasService(db)),
+      create: (_) => CitasProvider(CitasService(db))..cargarMes(DateTime.now()),
     ),
     
   ];
