@@ -1,4 +1,4 @@
-import 'package:brote/widgets/tareas/tarea_paleta.dart';
+import 'package:brote/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TareaIdentidadSection extends StatelessWidget {

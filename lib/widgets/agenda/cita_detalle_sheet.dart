@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:brote/models/cita_calendario.dart';
 import 'package:brote/services/ubicacion_service.dart';
-import 'package:brote/widgets/tareas/tarea_paleta.dart';
+import 'package:brote/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> mostrarDetalleCitaSheet({
