@@ -1,19 +1,2 @@
-enum TipoCobro {
-  horas,
-  cerrado,
-  unidad,
-}
-
-enum EstadoCita {
-  pendiente,
-  terminadaSinCobrar,
-  terminadaCobrada,
-}
-
-enum CategoriaGasto {
-  gasolina,
-  consumibles,
-  materiales,
-  taller,
-  otros,
-}
+import 'package:brote/data/enums.dart';
+export 'package:brote/data/enums.dart';
