@@ -1,3 +1,4 @@
+import 'package:brote/theme/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,7 +50,10 @@ class TareaTotalBar extends StatelessWidget {
                   ),
                   Text(
                     resumenCobro,
-                    style: const TextStyle(fontSize: 12, color: Colors.black54),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textoSecundario,
+                    ),
                   ),
                 ],
               ),

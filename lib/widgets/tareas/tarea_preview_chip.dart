@@ -1,3 +1,4 @@
+import 'package:brote/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TareaPreviewChip extends StatelessWidget {
@@ -14,16 +15,16 @@ class TareaPreviewChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorSeleccionado = Color(color);
+    final paleta = TareaPaleta.resolver(color);
     final texto = nombre.trim().isEmpty ? 'Vista previa de tarea' : nombre.trim();
 
     return Center(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: colorSeleccionado.withValues(alpha: 0.14),
+          color: paleta.fondo,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: colorSeleccionado),
+          border: Border.all(color: paleta.acento),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -33,7 +34,7 @@ class TareaPreviewChip extends StatelessWidget {
             Text(
               texto,
               style: TextStyle(
-                color: colorSeleccionado,
+                color: paleta.textoAcento,
                 fontWeight: FontWeight.w600,
               ),
             ),

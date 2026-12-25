@@ -1,13 +1,12 @@
-import 'package:brote/data/enums.dart';
-import 'package:brote/models/cliente_con_rutinarias.dart';
-import 'package:brote/models/tarea_con_herramientas.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:brote/models/models.dart';
+import 'package:brote/theme/theme.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ClienteRutinariasSection extends StatelessWidget {
-  final List<TareaConHerramientas> catalogoTareas;
-  final List<RutinaClienteInput> rutinarias;
-  final ValueChanged<List<RutinaClienteInput>> onChanged;
+  final List<ModelTarea> catalogoTareas;
+  final List<ModelRutinaCliente> rutinarias;
+  final ValueChanged<List<ModelRutinaCliente>> onChanged;
 
   const ClienteRutinariasSection({
     super.key,
@@ -26,13 +25,12 @@ class ClienteRutinariasSection extends StatelessWidget {
         .map((r) => r.tareaId)
         .toSet();
 
-    final disponibles = catalogoTareas
-        .where((item) => !idsOcupados.contains(item.tarea.id))
-        .toList();
+    final disponibles =
+        catalogoTareas.where((t) => !idsOcupados.contains(t.id)).toList();
 
     if (disponibles.isEmpty) return;
 
-    final resultado = await showModalBottomSheet<RutinaClienteInput>(
+    final resultado = await showModalBottomSheet<ModelRutinaCliente>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -44,7 +42,7 @@ class ClienteRutinariasSection extends StatelessWidget {
 
     if (resultado == null) return;
 
-    final nuevaLista = List<RutinaClienteInput>.from(rutinarias);
+    final nuevaLista = List<ModelRutinaCliente>.from(rutinarias);
     if (indiceEdicion != null) {
       nuevaLista[indiceEdicion] = resultado;
     } else {
@@ -54,30 +52,26 @@ class ClienteRutinariasSection extends StatelessWidget {
   }
 
   void _eliminar(int index) {
-    final nuevaLista = List<RutinaClienteInput>.from(rutinarias)
+    final nuevaLista = List<ModelRutinaCliente>.from(rutinarias)
       ..removeAt(index);
     onChanged(nuevaLista);
   }
 
-  String _resumenRutina(
-    RutinaClienteInput r,
-    TareaConHerramientas tareaItem,
-  ) {
+  String _resumenRutina(ModelRutinaCliente r, ModelTarea tarea) {
     final partes = <String>[];
     if (r.frecuenciaDias != null) {
       partes.add('Cada ${r.frecuenciaDias} días');
     }
     if (r.duracionMin != null) {
-      final horas = (r.duracionMin! / 60)
-          .toStringAsFixed(1)
-          .replaceAll('.0', '');
+      final horas =
+          (r.duracionMin! / 60).toStringAsFixed(1).replaceAll('.0', '');
       partes.add('${horas}h');
     }
     if (r.precioAcordado != null) {
       final precio = r.precioAcordado!
           .toStringAsFixed(2)
           .replaceAll(RegExp(r'\.?0+$'), '');
-      final sufijo = switch (tareaItem.tarea.tipoCobro) {
+      final sufijo = switch (tarea.tipoCobro) {
         TipoCobro.horas => '€/h',
         TipoCobro.cerrado => '€',
         TipoCobro.unidad => '€/ud',
@@ -90,9 +84,7 @@ class ClienteRutinariasSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final mapaTareas = {
-      for (final item in catalogoTareas) item.tarea.id: item,
-    };
+    final mapaTareas = {for (final t in catalogoTareas) t.id: t};
     final quedanDisponibles = rutinarias.length < catalogoTareas.length;
 
     return Column(
@@ -105,13 +97,15 @@ class ClienteRutinariasSection extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           'Guarda los servicios frecuentes y su precio o duración especial para esta casa.',
-          style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: AppColors.textoSecundario,
+          ),
         ),
         const SizedBox(height: 10),
         if (catalogoTareas.isEmpty)
           const Text(
             'Crea primero tus tareas en la pestaña Tareas para poder asignarlas.',
-            style: TextStyle(color: Colors.black54),
+            style: TextStyle(color: AppColors.textoSecundario),
           )
         else ...[
           for (var i = 0; i < rutinarias.length; i++)
@@ -121,11 +115,11 @@ class ClienteRutinariasSection extends StatelessWidget {
                 child: ListTile(
                   onTap: () => _abrirEditor(context, indiceEdicion: i),
                   leading: Text(
-                    mapaTareas[rutinarias[i].tareaId]!.tarea.icono,
+                    mapaTareas[rutinarias[i].tareaId]!.icono,
                     style: const TextStyle(fontSize: 22),
                   ),
                   title: Text(
-                    mapaTareas[rutinarias[i].tareaId]!.tarea.nombre,
+                    mapaTareas[rutinarias[i].tareaId]!.nombre,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
@@ -153,8 +147,8 @@ class ClienteRutinariasSection extends StatelessWidget {
 }
 
 class _RutinaBottomSheet extends StatefulWidget {
-  final List<TareaConHerramientas> tareasDisponibles;
-  final RutinaClienteInput? rutinaInicial;
+  final List<ModelTarea> tareasDisponibles;
+  final ModelRutinaCliente? rutinaInicial;
 
   const _RutinaBottomSheet({
     required this.tareasDisponibles,
@@ -178,7 +172,7 @@ class _RutinaBottomSheetState extends State<_RutinaBottomSheet> {
   void initState() {
     super.initState();
     final inicial = widget.rutinaInicial;
-    _tareaId = inicial?.tareaId ?? widget.tareasDisponibles.first.tarea.id;
+    _tareaId = inicial?.tareaId ?? widget.tareasDisponibles.first.id;
     _frecuenciaCtrl = TextEditingController(
       text: inicial?.frecuenciaDias?.toString() ?? '',
     );
@@ -206,23 +200,23 @@ class _RutinaBottomSheetState extends State<_RutinaBottomSheet> {
     super.dispose();
   }
 
-  TareaConHerramientas get _tareaActual => widget.tareasDisponibles
-      .firstWhere((item) => item.tarea.id == _tareaId);
+  ModelTarea get _tareaActual =>
+      widget.tareasDisponibles.firstWhere((t) => t.id == _tareaId);
 
   void _guardar() {
     final frecuencia = int.tryParse(_frecuenciaCtrl.text.trim());
-    final horas =
-        double.tryParse(_horasCtrl.text.trim().replaceAll(',', '.'));
+    final horas = double.tryParse(_horasCtrl.text.trim().replaceAll(',', '.'));
     final precio =
         double.tryParse(_precioCtrl.text.trim().replaceAll(',', '.'));
 
     Navigator.pop(
       context,
-      RutinaClienteInput(
+      ModelRutinaCliente(
+        id: widget.rutinaInicial?.id ?? 0,
+        clienteId: widget.rutinaInicial?.clienteId ?? 0,
         tareaId: _tareaId,
-        frecuenciaDias: (frecuencia != null && frecuencia > 0)
-            ? frecuencia
-            : null,
+        frecuenciaDias:
+            (frecuencia != null && frecuencia > 0) ? frecuencia : null,
         duracionMin:
             (horas != null && horas > 0) ? (horas * 60).round() : null,
         precioAcordado: (precio != null && precio >= 0) ? precio : null,
@@ -232,7 +226,7 @@ class _RutinaBottomSheetState extends State<_RutinaBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final tarea = _tareaActual.tarea;
+    final tarea = _tareaActual;
     final etiquetaPrecio = switch (tarea.tipoCobro) {
       TipoCobro.horas => 'Precio acordado (€/h)',
       TipoCobro.cerrado => 'Precio cerrado acordado (€)',
@@ -271,10 +265,10 @@ class _RutinaBottomSheetState extends State<_RutinaBottomSheet> {
                 labelText: 'Tarea del catálogo',
                 border: OutlineInputBorder(),
               ),
-              items: widget.tareasDisponibles.map((item) {
+              items: widget.tareasDisponibles.map((t) {
                 return DropdownMenuItem(
-                  value: item.tarea.id,
-                  child: Text('${item.tarea.icono} ${item.tarea.nombre}'),
+                  value: t.id,
+                  child: Text('${t.icono} ${t.nombre}'),
                 );
               }).toList(),
               onChanged: (valor) {

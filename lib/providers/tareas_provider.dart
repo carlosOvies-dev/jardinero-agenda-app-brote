@@ -1,19 +1,16 @@
-import 'package:brote/data/enums.dart';
-import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart';
-import 'package:brote/data/app_database.dart';
-import 'package:brote/models/tarea_con_herramientas.dart';
+import 'package:brote/models/models.dart';
 import 'package:brote/services/tareas_service.dart';
+import 'package:flutter/foundation.dart';
 
 class TareasProvider extends ChangeNotifier {
   final TareasService _service;
 
-  List<TareaConHerramientas> _tareas = [];
+  List<ModelTarea> _tareas = [];
   bool _cargando = false;
 
   TareasProvider(this._service);
 
-  List<TareaConHerramientas> get tareas => _tareas;
+  List<ModelTarea> get tareas => List.unmodifiable(_tareas);
   bool get cargando => _cargando;
 
   Future<void> cargarTareas() async {
@@ -27,64 +24,13 @@ class TareasProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> agregarTarea({
-    required String nombre,
-    required String icono,
-    required int color,
-    required TipoCobro tipoCobro,
-    required double tarifaDefecto,
-    required int duracionMin,
-    required bool llevarRestos,
-    required double precioRestos,
-    required double precioTotalDefecto,
-    required List<int> herramientaIds,
-  }) async {
-    await _service.insertar(
-      TareasCatalogoCompanion.insert(
-        nombre: nombre.trim(),
-        icono: Value(icono),
-        color: Value(color),
-        tipoCobro: Value(tipoCobro),
-        tarifaDefecto: Value(tarifaDefecto),
-        duracionMin: Value(duracionMin),
-        llevarRestos: Value(llevarRestos),
-        precioRestos: Value(precioRestos),
-        precioTotalDefecto: Value(precioTotalDefecto),
-      ),
-      herramientaIds,
-    );
+  Future<void> agregarTarea(ModelTarea tarea) async {
+    await _service.insertar(tarea);
     await cargarTareas();
   }
 
-  Future<void> editarTarea({
-    required int id,
-    required String nombre,
-    required String icono,
-    required int color,
-    required TipoCobro tipoCobro,
-    required double tarifaDefecto,
-    required int duracionMin,
-    required bool llevarRestos,
-    required double precioRestos,
-    required double precioTotalDefecto,
-    required List<int> herramientaIds,
-  }) async {
-    await _service.actualizar(
-      TareasCatalogoCompanion(
-        id: Value(id),
-        nombre: Value(nombre.trim()),
-        icono: Value(icono),
-        color: Value(color),
-        tipoCobro: Value(tipoCobro),
-        tarifaDefecto: Value(tarifaDefecto),
-        duracionMin: Value(duracionMin),
-        llevarRestos: Value(llevarRestos),
-        precioRestos: Value(precioRestos),
-        precioTotalDefecto: Value(precioTotalDefecto),
-        activo: const Value(true),
-      ),
-      herramientaIds,
-    );
+  Future<void> editarTarea(ModelTarea tarea) async {
+    await _service.actualizar(tarea);
     await cargarTareas();
   }
 

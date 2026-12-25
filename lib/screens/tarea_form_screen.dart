@@ -1,7 +1,7 @@
-import 'package:brote/data/enums.dart';
-import 'package:brote/models/tarea_con_herramientas.dart';
+import 'package:brote/models/models.dart';
 import 'package:brote/providers/herramientas_provider.dart';
 import 'package:brote/providers/tareas_provider.dart';
+import 'package:brote/theme/theme.dart';
 import 'package:brote/widgets/tareas/tarea_cobro_section.dart';
 import 'package:brote/widgets/tareas/tarea_herramientas_section.dart';
 import 'package:brote/widgets/tareas/tarea_identidad_section.dart';
@@ -10,16 +10,27 @@ import 'package:brote/widgets/tareas/tarea_total_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class TareaFormScreen extends StatefulWidget {
-  final TareaConHerramientas? tareaExistente;
-
-  const TareaFormScreen({super.key, this.tareaExistente});
+class TareaFormScreen extends StatelessWidget {
+  const TareaFormScreen({super.key});
 
   @override
-  State<TareaFormScreen> createState() => _TareaFormScreenState();
+  Widget build(BuildContext context) {
+    final tareaExistente =
+        ModalRoute.of(context)?.settings.arguments as ModelTarea?;
+    return _TareaFormBody(tareaExistente: tareaExistente);
+  }
 }
 
-class _TareaFormScreenState extends State<TareaFormScreen> {
+class _TareaFormBody extends StatefulWidget {
+  final ModelTarea? tareaExistente;
+
+  const _TareaFormBody({this.tareaExistente});
+
+  @override
+  State<_TareaFormBody> createState() => _TareaFormBodyState();
+}
+
+class _TareaFormBodyState extends State<_TareaFormBody> {
   final _formKey = GlobalKey<FormState>();
 
   late final TextEditingController _nombreCtrl;
@@ -43,20 +54,21 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
   @override
   void initState() {
     super.initState();
-    final t = widget.tareaExistente?.tarea;
+    final t = widget.tareaExistente ?? ModelTarea.empty();
 
-    _nombreCtrl = TextEditingController(text: t?.nombre ?? '');
-    _icono = t?.icono ?? TareaIdentidadSection.iconos.first;
-    _color = t?.color ?? TareaIdentidadSection.colores.first;
-    _tipoCobro = t?.tipoCobro ?? TipoCobro.horas;
-    _llevarRestos = t?.llevarRestos ?? false;
+    _nombreCtrl = TextEditingController(text: t.nombre);
+    _icono = _esEdicion ? t.icono : AppIcons.emojiTareaDefecto;
+    _color = _esEdicion ? t.color : TareaPaleta.codigos.first;
+    _tipoCobro = t.tipoCobro;
+    _llevarRestos = t.llevarRestos;
 
-    final tarifaInicial = t?.tarifaDefecto ?? 25;
-    final restosInicial = t?.precioRestos ?? 15;
-    final totalInicial = t?.precioTotalDefecto ?? 50;
+    final tarifaInicial = t.tarifaDefecto ?? 25;
+    final restosInicial = t.precioRestos ?? 15;
+    final totalInicial = t.precioTotalDefecto ?? 50;
+    final duracionMinInicial = _esEdicion ? t.duracionMin : 120;
 
     int unidadesIniciales = 1;
-    if (t != null && t.tipoCobro == TipoCobro.unidad && tarifaInicial > 0) {
+    if (_esEdicion && t.tipoCobro == TipoCobro.unidad && tarifaInicial > 0) {
       final base = totalInicial - (t.llevarRestos ? restosInicial : 0);
       final calculadas = (base / tarifaInicial).round();
       if (calculadas >= 1) unidadesIniciales = calculadas;
@@ -64,15 +76,13 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
 
     _tarifaCtrl = TextEditingController(text: _fmt(tarifaInicial));
     _duracionHorasCtrl = TextEditingController(
-      text: _fmt((t?.duracionMin ?? 120) / 60),
+      text: _fmt(duracionMinInicial / 60),
     );
     _unidadesCtrl = TextEditingController(text: '$unidadesIniciales');
     _restosCtrl = TextEditingController(text: _fmt(restosInicial));
     _totalCtrl = TextEditingController(text: _fmt(totalInicial));
 
-    _herramientasSeleccionadas = {
-      ...?widget.tareaExistente?.herramientaIds,
-    };
+    _herramientasSeleccionadas = Set<int>.from(t.herramientaIds);
 
     if (_esEdicion) {
       _herramientasEditadasManualmente = true;
@@ -144,7 +154,8 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
   void _sugerirHerramientasPorNombre(String texto) {
     if (_herramientasEditadasManualmente) return;
     final lower = texto.toLowerCase();
-    final todas = context.read<HerramientasProvider>().herramientas;
+    final todas =
+        Provider.of<HerramientasProvider>(context, listen: false).herramientas;
     final sugeridas = <int>{};
 
     bool contiene(List<String> palabras) => palabras.any(lower.contains);
@@ -182,36 +193,28 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
     final horas = _leerNum(_duracionHorasCtrl, 1);
     final restos = _leerNum(_restosCtrl);
     final total = _leerNum(_totalCtrl);
+    final base = widget.tareaExistente ?? ModelTarea.empty();
 
-    final provider = context.read<TareasProvider>();
+    final modelo = ModelTarea(
+      id: base.id,
+      nombre: _nombreCtrl.text,
+      icono: _icono,
+      color: _color,
+      tipoCobro: _tipoCobro,
+      tarifaDefecto: tarifa,
+      duracionMin: (horas * 60).round(),
+      llevarRestos: _llevarRestos,
+      precioRestos: _llevarRestos ? restos : 0,
+      precioTotalDefecto: total,
+      activo: true,
+      herramientaIds: _herramientasSeleccionadas.toList(),
+    );
 
+    final provider = Provider.of<TareasProvider>(context, listen: false);
     if (_esEdicion) {
-      await provider.editarTarea(
-        id: widget.tareaExistente!.tarea.id,
-        nombre: _nombreCtrl.text,
-        icono: _icono,
-        color: _color,
-        tipoCobro: _tipoCobro,
-        tarifaDefecto: tarifa,
-        duracionMin: (horas * 60).round(),
-        llevarRestos: _llevarRestos,
-        precioRestos: _llevarRestos ? restos : 0,
-        precioTotalDefecto: total,
-        herramientaIds: _herramientasSeleccionadas.toList(),
-      );
+      await provider.editarTarea(modelo);
     } else {
-      await provider.agregarTarea(
-        nombre: _nombreCtrl.text,
-        icono: _icono,
-        color: _color,
-        tipoCobro: _tipoCobro,
-        tarifaDefecto: tarifa,
-        duracionMin: (horas * 60).round(),
-        llevarRestos: _llevarRestos,
-        precioRestos: _llevarRestos ? restos : 0,
-        precioTotalDefecto: total,
-        herramientaIds: _herramientasSeleccionadas.toList(),
-      );
+      await provider.agregarTarea(modelo);
     }
 
     if (mounted) Navigator.pop(context);
@@ -285,11 +288,15 @@ class _TareaFormScreenState extends State<TareaFormScreen> {
           actions: [
             if (_esEdicion)
               IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: AppColors.estadoPeligro,
+                ),
                 onPressed: () async {
-                  await context
-                      .read<TareasProvider>()
-                      .eliminarTarea(widget.tareaExistente!.tarea.id);
+                  await Provider.of<TareasProvider>(
+                    context,
+                    listen: false,
+                  ).eliminarTarea(widget.tareaExistente!.id);
                   if (context.mounted) Navigator.pop(context);
                 },
               ),

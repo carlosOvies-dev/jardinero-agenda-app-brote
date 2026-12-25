@@ -1,8 +1,9 @@
-import 'package:brote/models/cliente_con_rutinarias.dart';
+import 'package:brote/models/models.dart';
 import 'package:brote/providers/clientes_provider.dart';
 import 'package:brote/providers/tareas_provider.dart';
 import 'package:brote/services/foto_service.dart';
 import 'package:brote/services/ubicacion_service.dart';
+import 'package:brote/theme/theme.dart';
 import 'package:brote/widgets/clientes/cliente_datos_section.dart';
 import 'package:brote/widgets/clientes/cliente_foto_section.dart';
 import 'package:brote/widgets/clientes/cliente_rutinarias_section.dart';
@@ -11,16 +12,27 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class ClienteFormScreen extends StatefulWidget {
-  final ClienteConRutinarias? clienteExistente;
-
-  const ClienteFormScreen({super.key, this.clienteExistente});
+class ClienteFormScreen extends StatelessWidget {
+  const ClienteFormScreen({super.key});
 
   @override
-  State<ClienteFormScreen> createState() => _ClienteFormScreenState();
+  Widget build(BuildContext context) {
+    final clienteExistente =
+        ModalRoute.of(context)?.settings.arguments as ModelCliente?;
+    return _ClienteFormBody(clienteExistente: clienteExistente);
+  }
 }
 
-class _ClienteFormScreenState extends State<ClienteFormScreen> {
+class _ClienteFormBody extends StatefulWidget {
+  final ModelCliente? clienteExistente;
+
+  const _ClienteFormBody({this.clienteExistente});
+
+  @override
+  State<_ClienteFormBody> createState() => _ClienteFormBodyState();
+}
+
+class _ClienteFormBodyState extends State<_ClienteFormBody> {
   final _formKey = GlobalKey<FormState>();
   final _fotoService = FotoService();
   final _ubicacionService = UbicacionService();
@@ -34,7 +46,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
   String? _fotoPath;
   double? _latitud;
   double? _longitud;
-  late List<RutinaClienteInput> _rutinarias;
+  late List<ModelRutinaCliente> _rutinarias;
 
   bool _cargandoFoto = false;
   bool _cargandoGps = false;
@@ -46,24 +58,15 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
   @override
   void initState() {
     super.initState();
-    final c = widget.clienteExistente?.cliente;
-    _nombreCtrl = TextEditingController(text: c?.nombre ?? '');
-    _telefonoCtrl = TextEditingController(text: c?.telefono ?? '');
-    _direccionCtrl = TextEditingController(text: c?.direccion ?? '');
-    _notasCtrl = TextEditingController(text: c?.notas ?? '');
-    _fotoPath = c?.fotoCasaPath;
-    _latitud = c?.latitud;
-    _longitud = c?.longitud;
-    _rutinarias = (widget.clienteExistente?.rutinarias ?? const [])
-        .map(
-          (r) => RutinaClienteInput(
-            tareaId: r.tareaId,
-            frecuenciaDias: r.frecuenciaDias,
-            duracionMin: r.duracionMin,
-            precioAcordado: r.precioAcordado,
-          ),
-        )
-        .toList();
+    final c = widget.clienteExistente ?? ModelCliente.empty();
+    _nombreCtrl = TextEditingController(text: c.nombre);
+    _telefonoCtrl = TextEditingController(text: c.telefono ?? '');
+    _direccionCtrl = TextEditingController(text: c.direccion ?? '');
+    _notasCtrl = TextEditingController(text: c.notas ?? '');
+    _fotoPath = c.fotoCasaPath;
+    _latitud = c.latitud;
+    _longitud = c.longitud;
+    _rutinarias = List<ModelRutinaCliente>.from(c.rutinarias);
   }
 
   @override
@@ -154,32 +157,27 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
 
     setState(() => _guardando = true);
     try {
-      final provider = context.read<ClientesProvider>();
-      final fotoAnterior = widget.clienteExistente?.cliente.fotoCasaPath;
+      final provider = Provider.of<ClientesProvider>(context, listen: false);
+      final base = widget.clienteExistente ?? ModelCliente.empty();
+      final fotoAnterior = widget.clienteExistente?.fotoCasaPath;
+
+      final modelo = ModelCliente(
+        id: base.id,
+        nombre: _nombreCtrl.text,
+        telefono: _telefonoCtrl.text,
+        direccion: _direccionCtrl.text,
+        latitud: _latitud,
+        longitud: _longitud,
+        fotoCasaPath: _fotoPath,
+        notas: _notasCtrl.text,
+        activo: true,
+        rutinarias: _rutinarias,
+      );
 
       if (_esEdicion) {
-        await provider.editarCliente(
-          id: widget.clienteExistente!.cliente.id,
-          nombre: _nombreCtrl.text,
-          telefono: _telefonoCtrl.text,
-          direccion: _direccionCtrl.text,
-          latitud: _latitud,
-          longitud: _longitud,
-          fotoCasaPath: _fotoPath,
-          notas: _notasCtrl.text,
-          rutinarias: _rutinarias,
-        );
+        await provider.editarCliente(modelo);
       } else {
-        await provider.agregarCliente(
-          nombre: _nombreCtrl.text,
-          telefono: _telefonoCtrl.text,
-          direccion: _direccionCtrl.text,
-          latitud: _latitud,
-          longitud: _longitud,
-          fotoCasaPath: _fotoPath,
-          notas: _notasCtrl.text,
-          rutinarias: _rutinarias,
-        );
+        await provider.agregarCliente(modelo);
       }
 
       if (fotoAnterior != null && fotoAnterior != _fotoPath) {
@@ -207,7 +205,9 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.estadoPeligro,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Eliminar'),
           ),
@@ -217,16 +217,15 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
 
     if (confirmar != true || !mounted) return;
 
-    await context
-        .read<ClientesProvider>()
-        .eliminarCliente(widget.clienteExistente!.cliente.id);
+    await Provider.of<ClientesProvider>(
+      context,
+      listen: false,
+    ).eliminarCliente(widget.clienteExistente!.id);
     if (mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final catalogoTareas = context.watch<TareasProvider>().tareas;
-
     return Scaffold(
       appBar: AppBar(
         title: Text(_esEdicion ? 'Editar cliente' : 'Nuevo cliente'),
@@ -235,7 +234,10 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
             IconButton(
               tooltip: 'Eliminar cliente',
               onPressed: _confirmarEliminar,
-              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              icon: const Icon(
+                Icons.delete_outline,
+                color: AppColors.estadoPeligro,
+              ),
             ),
         ],
       ),
@@ -276,10 +278,14 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                 }),
               ),
               const Divider(height: 32),
-              ClienteRutinariasSection(
-                catalogoTareas: catalogoTareas,
-                rutinarias: _rutinarias,
-                onChanged: (lista) => setState(() => _rutinarias = lista),
+              Consumer<TareasProvider>(
+                builder: (_, tareasProv, _) {
+                  return ClienteRutinariasSection(
+                    catalogoTareas: tareasProv.tareas,
+                    rutinarias: _rutinarias,
+                    onChanged: (lista) => setState(() => _rutinarias = lista),
+                  );
+                },
               ),
             ],
           ),
@@ -296,7 +302,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: AppColors.superficie,
                     ),
                   )
                 : const Icon(Icons.check),
