@@ -1,11 +1,11 @@
+import 'package:brote/models/models.dart';
+import 'package:brote/providers/herramientas_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:brote/data/app_database.dart';
-import 'package:brote/providers/herramientas_provider.dart';
 
 Future<void> mostrarDialogoHerramienta(
   BuildContext context, {
-  Herramienta? herramienta,
+  ModelHerramienta? herramienta,
 }) {
   return showDialog(
     context: context,
@@ -14,7 +14,7 @@ Future<void> mostrarDialogoHerramienta(
 }
 
 class _HerramientaFormDialog extends StatefulWidget {
-  final Herramienta? herramienta;
+  final ModelHerramienta? herramienta;
 
   const _HerramientaFormDialog({this.herramienta});
 
@@ -36,19 +36,19 @@ class _HerramientaFormDialogState extends State<_HerramientaFormDialog> {
   @override
   void initState() {
     super.initState();
-    final h = widget.herramienta;
-    _nombreCtrl = TextEditingController(text: h?.nombre ?? '');
-    _requiereMantenimiento = h?.requiereMantenimiento ?? false;
+    final h = widget.herramienta ?? ModelHerramienta.empty();
+    _nombreCtrl = TextEditingController(text: h.nombre);
+    _requiereMantenimiento = h.requiereMantenimiento;
     _intervaloCtrl = TextEditingController(
-      text: h?.intervaloHoras?.toString() ?? '50',
+      text: h.intervaloHoras?.toString() ?? '50',
     );
     _horasRevisionCtrl = TextEditingController(
-      text: (h?.horasDesdeRevision ?? 0).toString(),
+      text: h.horasDesdeRevision.toString(),
     );
     _horasTotalesCtrl = TextEditingController(
-      text: (h?.horasTotales ?? 0).toString(),
+      text: h.horasTotales.toString(),
     );
-    _notasCtrl = TextEditingController(text: h?.notasTecnicas ?? '');
+    _notasCtrl = TextEditingController(text: h.notasTecnicas ?? '');
   }
 
   @override
@@ -64,30 +64,28 @@ class _HerramientaFormDialogState extends State<_HerramientaFormDialog> {
   Future<void> _guardar() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final provider = context.read<HerramientasProvider>();
+    final provider = Provider.of<HerramientasProvider>(context, listen: false);
     final intervalo = int.tryParse(_intervaloCtrl.text.trim());
     final horasRev = double.tryParse(_horasRevisionCtrl.text.trim()) ?? 0;
     final horasTot = double.tryParse(_horasTotalesCtrl.text.trim()) ?? 0;
+    final base = widget.herramienta ?? ModelHerramienta.empty();
+
+    final modelo = ModelHerramienta(
+      id: base.id,
+      nombre: _nombreCtrl.text,
+      requiereMantenimiento: _requiereMantenimiento,
+      horasTotales: _requiereMantenimiento ? horasTot : 0,
+      horasDesdeRevision: _requiereMantenimiento ? horasRev : 0,
+      intervaloHoras: _requiereMantenimiento ? intervalo : null,
+      ultimaRevision: base.ultimaRevision,
+      notasTecnicas: _requiereMantenimiento ? _notasCtrl.text : null,
+      activo: true,
+    );
 
     if (_esEdicion) {
-      await provider.editarHerramienta(
-        widget.herramienta!,
-        nombre: _nombreCtrl.text,
-        requiereMantenimiento: _requiereMantenimiento,
-        horasTotales: _requiereMantenimiento ? horasTot : 0,
-        horasDesdeRevision: _requiereMantenimiento ? horasRev : 0,
-        intervaloHoras: _requiereMantenimiento ? intervalo : null,
-        notasTecnicas: _requiereMantenimiento ? _notasCtrl.text : null,
-      );
+      await provider.editarHerramienta(modelo);
     } else {
-      await provider.agregarHerramienta(
-        nombre: _nombreCtrl.text,
-        requiereMantenimiento: _requiereMantenimiento,
-        horasTotales: _requiereMantenimiento ? horasTot : 0,
-        horasDesdeRevision: _requiereMantenimiento ? horasRev : 0,
-        intervaloHoras: _requiereMantenimiento ? intervalo : null,
-        notasTecnicas: _requiereMantenimiento ? _notasCtrl.text : null,
-      );
+      await provider.agregarHerramienta(modelo);
     }
 
     if (mounted) Navigator.pop(context);
@@ -110,8 +108,9 @@ class _HerramientaFormDialogState extends State<_HerramientaFormDialog> {
                   labelText: 'Nombre *',
                   hintText: 'Ej. Desbrozadora Stihl FS 240',
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Introduce un nombre' : null,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Introduce un nombre'
+                    : null,
               ),
               const SizedBox(height: 12),
               SwitchListTile(
@@ -137,7 +136,9 @@ class _HerramientaFormDialogState extends State<_HerramientaFormDialog> {
                     Expanded(
                       child: TextFormField(
                         controller: _horasRevisionCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         decoration: const InputDecoration(
                           labelText: 'Horas parciales',
                         ),
@@ -147,7 +148,9 @@ class _HerramientaFormDialogState extends State<_HerramientaFormDialog> {
                     Expanded(
                       child: TextFormField(
                         controller: _horasTotalesCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         decoration: const InputDecoration(
                           labelText: 'Horas totales',
                         ),
@@ -173,9 +176,10 @@ class _HerramientaFormDialogState extends State<_HerramientaFormDialog> {
         if (_esEdicion)
           TextButton(
             onPressed: () async {
-              await context
-                  .read<HerramientasProvider>()
-                  .eliminarHerramienta(widget.herramienta!.id);
+              await Provider.of<HerramientasProvider>(
+                context,
+                listen: false,
+              ).eliminarHerramienta(widget.herramienta!.id);
               if (context.mounted) Navigator.pop(context);
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
