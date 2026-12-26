@@ -25,6 +25,8 @@ class _HomeTabConfig {
     _HomeTab(
       titulo: 'Agenda',
       pantalla: AgendaScreen(),
+      textoBoton: 'Nueva',
+      rutaNuevo: AppRoutes.citaForm,
     ),
     _HomeTab(
       titulo: 'Clientes',

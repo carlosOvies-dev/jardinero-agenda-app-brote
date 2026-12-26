@@ -53,6 +53,19 @@ class CitasProvider extends ChangeNotifier {
     }
   }
 
+  /// Inserta una cita nueva en BD y recarga el mes visible.
+  Future<int> agregarCita(ModelNuevaCita cita) async {
+    final citaId = await _service.insertar(cita);
+    await cargarMes(_mesCargado, forzar: true);
+    return citaId;
+  }
+
+  /// Inserta varias jornadas en BD en una sola transacción y recarga el mes visible.
+  Future<void> agregarCitas(List<ModelNuevaCita> citas) async {
+    await _service.insertarVarias(citas);
+    await cargarMes(_mesCargado, forzar: true);
+  }
+
   /// Cambia el estado en BD primero y refresca memoria.
   Future<void> cambiarEstado(
     int citaId,

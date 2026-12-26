@@ -41,6 +41,70 @@ class CitasService {
     return _ensamblarCitas(citasRaw);
   }
 
+  /// Inserta una cita nueva junto con sus tareas y herramientas en transacción.
+  Future<int> insertar(ModelNuevaCita cita) {
+    return _db.transaction(() async {
+      final citaId = await _db.into(_db.citas).insert(
+            CitasCompanion.insert(
+              clienteId: cita.clienteId,
+              fechaInicio: cita.fechaInicio,
+              fechaFin: cita.fechaFin,
+              llevarRestos: Value(cita.llevarRestos),
+              precioRestos:
+                  Value(cita.llevarRestos ? cita.precioRestos : null),
+              importeFinal: Value(cita.importeFinal),
+              notas: Value(_limpiarOpcional(cita.notas)),
+            ),
+          );
+
+      if (cita.tareas.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAll(
+            _db.citaTareas,
+            cita.tareas
+                .map(
+                  (t) => CitaTareasCompanion.insert(
+                    citaId: citaId,
+                    tareaId: t.tareaId,
+                    nombreGuardado: t.nombreGuardado.trim(),
+                    precioGuardado: Value(t.precioGuardado),
+                  ),
+                )
+                .toList(),
+          );
+        });
+      }
+
+      final herrUnicas = cita.herramientaIds.toSet();
+      if (herrUnicas.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAll(
+            _db.citaHerramientas,
+            herrUnicas
+                .map(
+                  (hId) => CitaHerramientasCompanion.insert(
+                    citaId: citaId,
+                    herramientaId: hId,
+                  ),
+                )
+                .toList(),
+          );
+        });
+      }
+
+      return citaId;
+    });
+  }
+
+  /// Inserta varias jornadas de un mismo trabajo dentro de una sola transacción.
+  Future<void> insertarVarias(List<ModelNuevaCita> citas) {
+    return _db.transaction(() async {
+      for (final cita in citas) {
+        await insertar(cita);
+      }
+    });
+  }
+
   /// Actualiza el estado de una cita (pendiente / sin cobrar / cobrada).
   Future<void> actualizarEstado(
     int citaId,
@@ -157,6 +221,12 @@ class CitasService {
         estado: _mapearEstadoDesdeDb(cita.estado),
       );
     }).toList();
+  }
+
+  String? _limpiarOpcional(String? valor) {
+    final limpio = valor?.trim();
+    if (limpio == null || limpio.isEmpty) return null;
+    return limpio;
   }
 
   EstadoCitaCalendario _mapearEstadoDesdeDb(EstadoCita estado) {
