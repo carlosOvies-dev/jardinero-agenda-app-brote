@@ -2,9 +2,6 @@ import 'package:brote/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TareaIdentidadSection extends StatelessWidget {
-  static const iconos = ['🌿', '✂️', '🌳', '🚜', '💧', '🪓', '⚙️', '🧹', '🌱'];
-  static const colores = TareaPaleta.codigos;
-
   final TextEditingController nombreCtrl;
   final ValueChanged<String> onNombreChanged;
   final String iconoSeleccionado;
@@ -49,7 +46,7 @@ class TareaIdentidadSection extends StatelessWidget {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: iconos.map((ic) {
+          children: AppIcons.emojisTareas.map((ic) {
             return ChoiceChip(
               label: Text(ic, style: const TextStyle(fontSize: 18)),
               selected: ic == iconoSeleccionado,
@@ -66,7 +63,7 @@ class TareaIdentidadSection extends StatelessWidget {
           children: TareaPaleta.opciones.map((paleta) {
             final activo = paleta.codigo == codigoActivo;
             final checkColor = paleta.acento.computeLuminance() > 0.40
-                ? const Color(0xFF2B2B2B)
+                ? AppColors.textoPrincipal
                 : Colors.white;
 
             return Tooltip(

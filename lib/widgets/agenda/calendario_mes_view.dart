@@ -203,7 +203,7 @@ class _CeldaDiaMes extends StatelessWidget {
                   ? BoxDecoration(color: fondoCirculo, shape: BoxShape.circle)
                   : null,
               child: Text(
-                '\${dia.day}',
+                '${dia.day}',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: esSeleccionado || esHoy
@@ -281,7 +281,7 @@ class _PanelResumenDia extends StatelessWidget {
                     Text(
                       citasDia.isEmpty
                           ? 'Sin trabajos programados'
-                          : '\${citasDia.length} ${citasDia.length == 1 ? 'cita' : 'citas'} ·${AgendaFechaUtils.formatearHoras(totalHoras)}',
+                          : '${citasDia.length} ${citasDia.length == 1 ? 'cita' : 'citas'} ·${AgendaFechaUtils.formatearHoras(totalHoras)}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: AppColors.textoSecundario,
                           ),
