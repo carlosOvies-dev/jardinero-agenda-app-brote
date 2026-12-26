@@ -1,24 +1,25 @@
 import 'dart:io';
 
-import 'package:brote/models/cliente_con_rutinarias.dart';
+import 'package:brote/models/models.dart';
+import 'package:brote/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ClienteCard extends StatelessWidget {
-  final ClienteConRutinarias item;
+  final ModelCliente cliente;
   final List<String> etiquetasRutinarias;
   final VoidCallback onTap;
   final VoidCallback? onAbrirMaps;
 
   const ClienteCard({
     super.key,
-    required this.item,
+    required this.cliente,
     required this.etiquetasRutinarias,
     required this.onTap,
     this.onAbrirMaps,
   });
 
   Widget _buildMiniatura(BuildContext context) {
-    final path = item.cliente.fotoCasaPath;
+    final path = cliente.fotoCasaPath;
     final tieneFoto =
         path != null && path.isNotEmpty && File(path).existsSync();
 
@@ -53,10 +54,11 @@ class ClienteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = item.cliente;
     final theme = Theme.of(context);
-    final tieneDireccion = c.direccion != null && c.direccion!.isNotEmpty;
-    final tieneTelefono = c.telefono != null && c.telefono!.isNotEmpty;
+    final tieneDireccion =
+        cliente.direccion != null && cliente.direccion!.isNotEmpty;
+    final tieneTelefono =
+        cliente.telefono != null && cliente.telefono!.isNotEmpty;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -74,7 +76,7 @@ class ClienteCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      c.nombre,
+                      cliente.nombre,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
@@ -84,21 +86,21 @@ class ClienteCard extends StatelessWidget {
                     if (tieneDireccion) ...[
                       const SizedBox(height: 2),
                       Text(
-                        c.direccion!,
+                        cliente.direccion!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.black87,
+                          color: AppColors.textoPrincipal,
                         ),
                       ),
                     ] else if (tieneTelefono) ...[
                       const SizedBox(height: 2),
                       Text(
-                        c.telefono!,
+                        cliente.telefono!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.black54,
+                          color: AppColors.textoSecundario,
                         ),
                       ),
                     ],
@@ -122,7 +124,7 @@ class ClienteCard extends StatelessWidget {
                 IconButton.filledTonal(
                   onPressed: onAbrirMaps,
                   tooltip: 'Cómo llegar en Google Maps',
-                  icon: const Icon(Icons.directions),
+                  icon: const Icon(AppIcons.rutaMaps),
                 ),
               ],
             ],

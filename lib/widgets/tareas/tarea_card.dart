@@ -1,58 +1,18 @@
-import 'package:brote/models/tarea_con_herramientas.dart';
+import 'package:brote/models/models.dart';
+import 'package:brote/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-class _PaletaTarea {
-  final Color fondo;
-  final Color acento;
-
-  const _PaletaTarea({
-    required this.fondo,
-    required this.acento,
-  });
-
-  Color get textoAcento {
-    final factor = acento.computeLuminance() > 0.25 ? 0.28 : 0.14;
-    return Color.lerp(acento, Colors.black, factor)!;
-  }
-}
-
 class TareaCard extends StatelessWidget {
-  final TareaConHerramientas item;
+  final ModelTarea tarea;
   final List<String> nombresHerramientas;
   final VoidCallback onTap;
 
   const TareaCard({
     super.key,
-    required this.item,
+    required this.tarea,
     required this.nombresHerramientas,
     required this.onTap,
   });
-
-  static const _paletasPorColor = <int, _PaletaTarea>{
-    // Verde: jardinería, césped y mantenimiento
-    0xFF2E7D32: _PaletaTarea(fondo: Color(0xFFE5F3E8), acento: Color(0xFF398653)),
-    0xFF398653: _PaletaTarea(fondo: Color(0xFFE5F3E8), acento: Color(0xFF398653)),
-    // Terracota: podas y trabajos de árboles
-    0xFF6D4C41: _PaletaTarea(fondo: Color(0xFFF7EAE5), acento: Color(0xFFB66B51)),
-    0xFFB66B51: _PaletaTarea(fondo: Color(0xFFF7EAE5), acento: Color(0xFFB66B51)),
-    // Naranja: tala y trabajos más pesados
-    0xFFEF6C00: _PaletaTarea(fondo: Color(0xFFFFF1DA), acento: Color(0xFFD99429)),
-    0xFFD99429: _PaletaTarea(fondo: Color(0xFFFFF1DA), acento: Color(0xFFD99429)),
-    // Azul: maquinaria y trabajos especializados
-    0xFF0277BD: _PaletaTarea(fondo: Color(0xFFE5F0F8), acento: Color(0xFF347FAE)),
-    0xFF347FAE: _PaletaTarea(fondo: Color(0xFFE5F0F8), acento: Color(0xFF347FAE)),
-  };
-
-  _PaletaTarea _resolverPaleta(int colorInt) {
-    final predefinida = _paletasPorColor[colorInt];
-    if (predefinida != null) return predefinida;
-
-    final base = Color(colorInt);
-    return _PaletaTarea(
-      fondo: Color.lerp(base, Colors.white, 0.88)!,
-      acento: base,
-    );
-  }
 
   String _formatearHoras(int minutos) {
     final horas = minutos / 60;
@@ -72,12 +32,7 @@ class TareaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = item.tarea;
-    final paleta = _resolverPaleta(t.color);
-
-    const colorTitulo = Color(0xFF1F2421);
-    const colorSubtitulo = Color(0xFF4A524D);
-    const colorSecundario = Color(0xFF666E69);
+    final paleta = TareaPaleta.resolver(tarea.color);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -113,14 +68,14 @@ class TareaCard extends StatelessWidget {
                   height: 44,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.62),
+                    color: AppColors.superficie.withValues(alpha: 0.62),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: paleta.acento.withValues(alpha: 0.14),
                     ),
                   ),
                   child: Text(
-                    t.icono,
+                    tarea.icono,
                     style: const TextStyle(fontSize: 20),
                   ),
                 ),
@@ -130,9 +85,9 @@ class TareaCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        t.nombre,
+                        tarea.nombre,
                         style: const TextStyle(
-                          color: colorTitulo,
+                          color: AppColors.textoPrincipal,
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -141,31 +96,31 @@ class TareaCard extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            _formatearHoras(t.duracionMin),
+                            _formatearHoras(tarea.duracionMin),
                             style: const TextStyle(
-                              color: colorSubtitulo,
+                              color: AppColors.textoSecundario,
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                          if (t.llevarRestos) ...[
+                          if (tarea.llevarRestos) ...[
                             const Text(
                               ' · ',
                               style: TextStyle(
-                                color: colorSubtitulo,
+                                color: AppColors.textoSecundario,
                                 fontSize: 13,
                               ),
                             ),
                             const Icon(
-                              Icons.local_shipping_outlined,
+                              AppIcons.remolque,
                               size: 15,
-                              color: colorSubtitulo,
+                              color: AppColors.textoSecundario,
                             ),
                             const SizedBox(width: 4),
                             const Text(
                               'Restos',
                               style: TextStyle(
-                                color: colorSubtitulo,
+                                color: AppColors.textoSecundario,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -180,7 +135,7 @@ class TareaCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: colorSecundario,
+                            color: AppColors.textoTerciario,
                             fontSize: 12,
                           ),
                         ),
@@ -195,14 +150,14 @@ class TareaCard extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.85),
+                    color: AppColors.superficie.withValues(alpha: 0.85),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: paleta.acento.withValues(alpha: 0.28),
                     ),
                   ),
                   child: Text(
-                    _formatearPrecio(t.precioTotalDefecto),
+                    _formatearPrecio(tarea.precioTotalDefecto),
                     style: TextStyle(
                       color: paleta.textoAcento,
                       fontSize: 14.5,

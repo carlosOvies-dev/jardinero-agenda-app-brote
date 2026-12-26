@@ -1,13 +1,15 @@
-import 'package:brote/models/cita_calendario.dart';
-import 'package:brote/widgets/tareas/tarea_paleta.dart';
+import 'package:brote/models/models.dart';
+import 'package:brote/theme/theme.dart';
+import 'package:brote/widgets/agenda/agenda_fecha_utils.dart';
+import 'package:brote/widgets/agenda/cita_estado_icono.dart';
 import 'package:material_ui/material_ui.dart';
 
 class CalendarioMesView extends StatelessWidget {
   final DateTime diaSeleccionado;
-  final List<CitaCalendario> citas;
+  final List<ModelCitaCalendario> citas;
   final ValueChanged<DateTime> onDiaSeleccionado;
   final ValueChanged<DateTime>? onAbrirDia;
-  final ValueChanged<CitaCalendario>? onCitaTap;
+  final ValueChanged<ModelCitaCalendario>? onCitaTap;
 
   const CalendarioMesView({
     super.key,
@@ -20,7 +22,8 @@ class CalendarioMesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final citasDiaSeleccionado = _citasDelDia(citas, diaSeleccionado);
+    final citasDiaSeleccionado =
+        AgendaFechaUtils.citasDelDia(citas, diaSeleccionado);
 
     return Column(
       children: [
@@ -31,7 +34,7 @@ class CalendarioMesView extends StatelessWidget {
           citas: citas,
           onDiaTap: onDiaSeleccionado,
         ),
-        Divider(height: 1, color: Colors.grey.shade300),
+        const Divider(height: 1, color: AppColors.bordeSuave),
         Expanded(
           child: _PanelResumenDia(
             dia: diaSeleccionado,
@@ -51,8 +54,6 @@ class CalendarioMesView extends StatelessWidget {
 // =============================================================================
 
 class _CabeceraSemanaMes extends StatelessWidget {
-  static const _letrasDias = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-
   const _CabeceraSemanaMes();
 
   @override
@@ -60,15 +61,15 @@ class _CabeceraSemanaMes extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
       child: Row(
-        children: _letrasDias.map((letra) {
+        children: AgendaFechaUtils.letrasDias.map((letra) {
           return Expanded(
             child: Text(
               letra,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade600,
+                color: AppColors.textoSecundario,
               ),
             ),
           );
@@ -85,7 +86,7 @@ class _CabeceraSemanaMes extends StatelessWidget {
 class _RejillaMensual extends StatelessWidget {
   final DateTime mesVisible;
   final DateTime diaSeleccionado;
-  final List<CitaCalendario> citas;
+  final List<ModelCitaCalendario> citas;
   final ValueChanged<DateTime> onDiaTap;
 
   const _RejillaMensual({
@@ -127,14 +128,15 @@ class _RejillaMensual extends StatelessWidget {
             children: List.generate(7, (col) {
               final dia = dias[fila * 7 + col];
               final esMesActual = dia.month == mesVisible.month;
-              final citasDia = _citasDelDia(citas, dia);
+              final citasDia = AgendaFechaUtils.citasDelDia(citas, dia);
 
               return Expanded(
                 child: _CeldaDiaMes(
                   dia: dia,
                   esMesActual: esMesActual,
-                  esHoy: _esMismoDia(dia, hoy),
-                  esSeleccionado: _esMismoDia(dia, diaSeleccionado),
+                  esHoy: AgendaFechaUtils.esMismoDia(dia, hoy),
+                  esSeleccionado:
+                      AgendaFechaUtils.esMismoDia(dia, diaSeleccionado),
                   citasDia: citasDia,
                   onTap: () => onDiaTap(dia),
                 ),
@@ -152,7 +154,7 @@ class _CeldaDiaMes extends StatelessWidget {
   final bool esMesActual;
   final bool esHoy;
   final bool esSeleccionado;
-  final List<CitaCalendario> citasDia;
+  final List<ModelCitaCalendario> citasDia;
   final VoidCallback onTap;
 
   const _CeldaDiaMes({
@@ -173,11 +175,13 @@ class _CeldaDiaMes extends StatelessWidget {
         .toList();
 
     Color? fondoCirculo;
-    Color colorNumero = esMesActual ? Colors.black87 : Colors.grey.shade400;
+    Color colorNumero = esMesActual
+        ? AppColors.textoPrincipal
+        : AppColors.textoTerciario.withValues(alpha: 0.45);
 
     if (esSeleccionado) {
       fondoCirculo = primary;
-      colorNumero = Colors.white;
+      colorNumero = AppColors.superficie;
     } else if (esHoy) {
       fondoCirculo = primary.withValues(alpha: 0.14);
       colorNumero = primary;
@@ -199,11 +203,12 @@ class _CeldaDiaMes extends StatelessWidget {
                   ? BoxDecoration(color: fondoCirculo, shape: BoxShape.circle)
                   : null,
               child: Text(
-                '${dia.day}',
+                '\${dia.day}',
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight:
-                      esSeleccionado || esHoy ? FontWeight.bold : FontWeight.w500,
+                  fontWeight: esSeleccionado || esHoy
+                      ? FontWeight.bold
+                      : FontWeight.w500,
                   color: colorNumero,
                 ),
               ),
@@ -219,7 +224,8 @@ class _CeldaDiaMes extends StatelessWidget {
                     height: 5,
                     margin: const EdgeInsets.symmetric(horizontal: 1),
                     decoration: BoxDecoration(
-                      color: esMesActual ? color : color.withValues(alpha: 0.35),
+                      color:
+                          esMesActual ? color : color.withValues(alpha: 0.35),
                       shape: BoxShape.circle,
                     ),
                   );
@@ -239,9 +245,9 @@ class _CeldaDiaMes extends StatelessWidget {
 
 class _PanelResumenDia extends StatelessWidget {
   final DateTime dia;
-  final List<CitaCalendario> citasDia;
+  final List<ModelCitaCalendario> citasDia;
   final VoidCallback? onAbrirDia;
-  final ValueChanged<CitaCalendario>? onCitaTap;
+  final ValueChanged<ModelCitaCalendario>? onCitaTap;
 
   const _PanelResumenDia({
     required this.dia,
@@ -252,8 +258,7 @@ class _PanelResumenDia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totalHoras =
-        citasDia.fold(0.0, (acc, c) => acc + c.duracionHoras);
+    final totalHoras = AgendaFechaUtils.horasTotales(citasDia);
 
     return Column(
       children: [
@@ -266,7 +271,7 @@ class _PanelResumenDia extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _tituloDia(dia),
+                      AgendaFechaUtils.tituloDia(dia),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -276,9 +281,9 @@ class _PanelResumenDia extends StatelessWidget {
                     Text(
                       citasDia.isEmpty
                           ? 'Sin trabajos programados'
-                          : '${citasDia.length} ${citasDia.length == 1 ? 'cita' : 'citas'} · ${_formatearHoras(totalHoras)}',
+                          : '\${citasDia.length} ${citasDia.length == 1 ? 'cita' : 'citas'} ·${AgendaFechaUtils.formatearHoras(totalHoras)}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Colors.grey.shade700,
+                            color: AppColors.textoSecundario,
                           ),
                     ),
                   ],
@@ -295,16 +300,16 @@ class _PanelResumenDia extends StatelessWidget {
         ),
         Expanded(
           child: citasDia.isEmpty
-              ? Center(
+              ? const Center(
                   child: Text(
                     'Día libre',
-                    style: TextStyle(color: Colors.grey.shade600),
+                    style: TextStyle(color: AppColors.textoSecundario),
                   ),
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
                   itemCount: citasDia.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, i) {
                     final cita = citasDia[i];
                     return _TarjetaCitaResumen(
@@ -320,7 +325,7 @@ class _PanelResumenDia extends StatelessWidget {
 }
 
 class _TarjetaCitaResumen extends StatelessWidget {
-  final CitaCalendario cita;
+  final ModelCitaCalendario cita;
   final VoidCallback? onTap;
 
   const _TarjetaCitaResumen({
@@ -332,7 +337,8 @@ class _TarjetaCitaResumen extends StatelessWidget {
   Widget build(BuildContext context) {
     final paleta = TareaPaleta.resolver(cita.color);
     final esCobrada = cita.estado == EstadoCitaCalendario.terminadaCobrada;
-    final horario = '${_hora(cita.inicio)} – ${_hora(cita.fin)}';
+    final horario =
+        '${AgendaFechaUtils.hora(cita.inicio)} –${AgendaFechaUtils.hora(cita.fin)}';
 
     return Material(
       color: paleta.fondo,
@@ -364,16 +370,16 @@ class _TarjetaCitaResumen extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF1F2421),
+                          color: AppColors.textoPrincipal,
                         ),
                       ),
                       Text(
-                        '${cita.tareaNombre} · $horario',
+                        '${cita.tareaNombre} ·$horario',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
-                          color: Colors.grey.shade800,
+                          color: AppColors.textoSecundario,
                         ),
                       ),
                     ],
@@ -382,13 +388,13 @@ class _TarjetaCitaResumen extends StatelessWidget {
                 if (cita.llevarRestos) ...[
                   const SizedBox(width: 6),
                   Icon(
-                    Icons.local_shipping_outlined,
+                    AppIcons.remolque,
                     size: 16,
                     color: paleta.acento,
                   ),
                 ],
                 const SizedBox(width: 6),
-                _IconoEstadoMes(estado: cita.estado, acento: paleta.acento),
+                CitaEstadoIcono(estado: cita.estado, acento: paleta.acento),
               ],
             ),
           ),
@@ -397,74 +403,3 @@ class _TarjetaCitaResumen extends StatelessWidget {
     );
   }
 }
-
-class _IconoEstadoMes extends StatelessWidget {
-  final EstadoCitaCalendario estado;
-  final Color acento;
-
-  const _IconoEstadoMes({
-    required this.estado,
-    required this.acento,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    switch (estado) {
-      case EstadoCitaCalendario.pendiente:
-        return Icon(
-          Icons.schedule,
-          size: 16,
-          color: acento.withValues(alpha: 0.9),
-        );
-      case EstadoCitaCalendario.terminadaSinCobrar:
-        return const Icon(
-          Icons.account_balance_wallet_outlined,
-          size: 16,
-          color: Color(0xFFD97706),
-        );
-      case EstadoCitaCalendario.terminadaCobrada:
-        return Icon(
-          Icons.done_all,
-          size: 16,
-          color: acento,
-        );
-      case EstadoCitaCalendario.cancelada:
-        return Icon(
-          Icons.close,
-          size: 16,
-          color: Colors.grey.shade600,
-        );
-    }
-  }
-}
-
-// =============================================================================
-// UTILIDADES DE FECHA Y FORMATO
-// =============================================================================
-
-const _diasSemana = [
-  'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo',
-];
-
-const _meses = [
-  'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-  'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
-];
-
-bool _esMismoDia(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
-List<CitaCalendario> _citasDelDia(List<CitaCalendario> citas, DateTime dia) {
-  final lista = citas.where((c) => _esMismoDia(c.inicio, dia)).toList()
-    ..sort((a, b) => a.inicio.compareTo(b.inicio));
-  return lista;
-}
-
-String _hora(DateTime dt) =>
-    '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-
-String _tituloDia(DateTime d) =>
-    '${_diasSemana[d.weekday - 1]}, ${d.day} ${_meses[d.month - 1]}';
-
-String _formatearHoras(double h) =>
-    '${h.toStringAsFixed(1).replaceAll('.0', '')}h';

@@ -5,7 +5,7 @@ enum EstadoCitaCalendario {
   cancelada,
 }
 
-class CitaCalendario {
+class ModelCitaCalendario {
   final int id;
   final String clienteNombre;
   final String? clienteTelefono;
@@ -23,7 +23,7 @@ class CitaCalendario {
   final String? notas;
   final EstadoCitaCalendario estado;
 
-  const CitaCalendario({
+  const ModelCitaCalendario({
     required this.id,
     required this.clienteNombre,
     this.clienteTelefono,
@@ -42,6 +42,76 @@ class CitaCalendario {
     this.estado = EstadoCitaCalendario.pendiente,
   });
 
+  factory ModelCitaCalendario.empty() {
+    final ahora = DateTime.now();
+    return ModelCitaCalendario(
+      id: 0,
+      clienteNombre: '',
+      tareaNombre: '',
+      icono: '🌿',
+      color: 0xFF398653,
+      inicio: ahora,
+      fin: ahora.add(const Duration(hours: 1)),
+    );
+  }
+
+  factory ModelCitaCalendario.fromMap(Map<String, dynamic> map) {
+    final estadoNombre = map['estado'] as String?;
+    final estado = EstadoCitaCalendario.values.firstWhere(
+      (e) => e.name == estadoNombre,
+      orElse: () => EstadoCitaCalendario.pendiente,
+    );
+
+    final ahora = DateTime.now();
+    final inicio = map['inicio'] != null
+        ? DateTime.tryParse(map['inicio'] as String) ?? ahora
+        : ahora;
+    final fin = map['fin'] != null
+        ? DateTime.tryParse(map['fin'] as String) ??
+            inicio.add(const Duration(hours: 1))
+        : inicio.add(const Duration(hours: 1));
+
+    return ModelCitaCalendario(
+      id: map['id'] as int? ?? 0,
+      clienteNombre: map['clienteNombre'] as String? ?? '',
+      clienteTelefono: map['clienteTelefono'] as String?,
+      clienteDireccion: map['clienteDireccion'] as String?,
+      fotoCasaPath: map['fotoCasaPath'] as String?,
+      tareaNombre: map['tareaNombre'] as String? ?? '',
+      icono: map['icono'] as String? ?? '🌿',
+      color: map['color'] as int? ?? 0xFF398653,
+      inicio: inicio,
+      fin: fin,
+      llevarRestos: map['llevarRestos'] as bool? ?? false,
+      herramientas: List<String>.from(map['herramientas'] as List? ?? const []),
+      desgloseCobro: map['desgloseCobro'] as String?,
+      importeEstimado: (map['importeEstimado'] as num?)?.toDouble(),
+      notas: map['notas'] as String?,
+      estado: estado,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'clienteNombre': clienteNombre,
+      'clienteTelefono': clienteTelefono,
+      'clienteDireccion': clienteDireccion,
+      'fotoCasaPath': fotoCasaPath,
+      'tareaNombre': tareaNombre,
+      'icono': icono,
+      'color': color,
+      'inicio': inicio.toIso8601String(),
+      'fin': fin.toIso8601String(),
+      'llevarRestos': llevarRestos,
+      'herramientas': herramientas,
+      'desgloseCobro': desgloseCobro,
+      'importeEstimado': importeEstimado,
+      'notas': notas,
+      'estado': estado.name,
+    };
+  }
+
   double get duracionHoras => fin.difference(inicio).inMinutes / 60.0;
 
   String get nombreCorto {
@@ -57,33 +127,46 @@ class CitaCalendario {
     return inicio.isBefore(inicioHoy);
   }
 
-  CitaCalendario copyWith({
+  ModelCitaCalendario copyWith({
+    int? id,
+    String? clienteNombre,
+    String? clienteTelefono,
+    String? clienteDireccion,
+    String? fotoCasaPath,
+    String? tareaNombre,
+    String? icono,
+    int? color,
     DateTime? inicio,
     DateTime? fin,
+    bool? llevarRestos,
+    List<String>? herramientas,
+    String? desgloseCobro,
+    double? importeEstimado,
+    String? notas,
     EstadoCitaCalendario? estado,
   }) {
-    return CitaCalendario(
-      id: id,
-      clienteNombre: clienteNombre,
-      clienteTelefono: clienteTelefono,
-      clienteDireccion: clienteDireccion,
-      fotoCasaPath: fotoCasaPath,
-      tareaNombre: tareaNombre,
-      icono: icono,
-      color: color,
+    return ModelCitaCalendario(
+      id: id ?? this.id,
+      clienteNombre: clienteNombre ?? this.clienteNombre,
+      clienteTelefono: clienteTelefono ?? this.clienteTelefono,
+      clienteDireccion: clienteDireccion ?? this.clienteDireccion,
+      fotoCasaPath: fotoCasaPath ?? this.fotoCasaPath,
+      tareaNombre: tareaNombre ?? this.tareaNombre,
+      icono: icono ?? this.icono,
+      color: color ?? this.color,
       inicio: inicio ?? this.inicio,
       fin: fin ?? this.fin,
-      llevarRestos: llevarRestos,
-      herramientas: herramientas,
-      desgloseCobro: desgloseCobro,
-      importeEstimado: importeEstimado,
-      notas: notas,
+      llevarRestos: llevarRestos ?? this.llevarRestos,
+      herramientas: herramientas ?? this.herramientas,
+      desgloseCobro: desgloseCobro ?? this.desgloseCobro,
+      importeEstimado: importeEstimado ?? this.importeEstimado,
+      notas: notas ?? this.notas,
       estado: estado ?? this.estado,
     );
   }
 
   /// Única fuente de datos de prueba (coherente entre calendario y pendientes)
-  static List<CitaCalendario> generarCitasPrueba() {
+  static List<ModelCitaCalendario> generarCitasPrueba() {
     final ahora = DateTime.now();
     final hoy = DateTime(ahora.year, ahora.month, ahora.day);
 
@@ -91,8 +174,7 @@ class CitaCalendario {
         DateTime(hoy.year, hoy.month, hoy.day + offsetDias, hora, min);
 
     return [
-      // Hace 3 días: pendiente (saldrá en Pendientes anteriores y en su día con reloj)
-      CitaCalendario(
+      ModelCitaCalendario(
         id: 1,
         clienteNombre: 'Luis Fernández',
         clienteTelefono: '612 345 678',
@@ -109,9 +191,7 @@ class CitaCalendario {
         notas: 'Entrar por el portalón verde. Cuidado con el perro al abrir.',
         estado: EstadoCitaCalendario.pendiente,
       ),
-
-      // Hace 2 días: terminada y cobrada (NO sale en pendientes, lleva doble check)
-      CitaCalendario(
+      ModelCitaCalendario(
         id: 2,
         clienteNombre: 'Marta Gómez',
         clienteTelefono: '622 110 908',
@@ -127,9 +207,7 @@ class CitaCalendario {
         notas: 'Programador en el cobertizo trasero.',
         estado: EstadoCitaCalendario.terminadaCobrada,
       ),
-
-      // Hace 2 días: pendiente (saldrá en Pendientes anteriores)
-      CitaCalendario(
+      ModelCitaCalendario(
         id: 3,
         clienteNombre: 'José Manuel',
         clienteTelefono: '633 889 120',
@@ -146,9 +224,7 @@ class CitaCalendario {
         notas: 'Seto alto en la linde sur, llevar escalera grande.',
         estado: EstadoCitaCalendario.pendiente,
       ),
-
-      // Ayer: terminada sin cobrar (lleva cartera ámbar, NO sale en pendientes anteriores)
-      CitaCalendario(
+      ModelCitaCalendario(
         id: 4,
         clienteNombre: 'Eva Castro',
         clienteTelefono: '644 210 334',
@@ -164,9 +240,7 @@ class CitaCalendario {
         notas: 'Dijo que paga por Bizum esta semana.',
         estado: EstadoCitaCalendario.terminadaSinCobrar,
       ),
-
-      // Ayer: pendiente (saldrá en Pendientes anteriores)
-      CitaCalendario(
+      ModelCitaCalendario(
         id: 5,
         clienteNombre: 'Finca Norte',
         clienteTelefono: '655 700 412',
@@ -183,9 +257,7 @@ class CitaCalendario {
         notas: 'Llave del candado debajo de la piedra junto al poste.',
         estado: EstadoCitaCalendario.pendiente,
       ),
-
-      // Hoy: mañana y tarde
-      CitaCalendario(
+      ModelCitaCalendario(
         id: 6,
         clienteNombre: 'Paco García',
         clienteTelefono: '666 123 990',
@@ -202,7 +274,7 @@ class CitaCalendario {
         notas: 'Entrar por el portalón lateral. Tocar timbre si está cerrado.',
         estado: EstadoCitaCalendario.pendiente,
       ),
-      CitaCalendario(
+      ModelCitaCalendario(
         id: 7,
         clienteNombre: 'Ana López',
         clienteTelefono: '677 543 210',
@@ -217,9 +289,7 @@ class CitaCalendario {
         importeEstimado: 80,
         estado: EstadoCitaCalendario.pendiente,
       ),
-
-      // Mañana
-      CitaCalendario(
+      ModelCitaCalendario(
         id: 8,
         clienteNombre: 'Mar Blanco',
         clienteTelefono: '688 901 234',
@@ -234,9 +304,7 @@ class CitaCalendario {
         importeEstimado: 50,
         estado: EstadoCitaCalendario.pendiente,
       ),
-
-      // En 2 días
-      CitaCalendario(
+      ModelCitaCalendario(
         id: 9,
         clienteNombre: 'Pedro Ruiz',
         clienteTelefono: '699 321 654',

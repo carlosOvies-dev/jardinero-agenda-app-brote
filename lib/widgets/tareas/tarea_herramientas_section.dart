@@ -1,4 +1,5 @@
 import 'package:brote/providers/herramientas_provider.dart';
+import 'package:brote/theme/theme.dart';
 import 'package:brote/widgets/common/herramienta_form_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -33,7 +34,7 @@ class TareaHerramientasSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final herramientas = context.watch<HerramientasProvider>().herramientas;
+    final herramientas = Provider.of<HerramientasProvider>(context).herramientas;
     final mapaHerramientas = {for (final h in herramientas) h.id: h.nombre};
     final seleccionadasVisibles =
         seleccionadas.where(mapaHerramientas.containsKey).toList();
@@ -64,7 +65,7 @@ class TareaHerramientasSection extends StatelessWidget {
             'Sin herramientas asignadas. Escribe el nombre arriba para '
             'sugerirlas automáticamente o pulsa "Añadir".',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Colors.black54,
+                  color: AppColors.textoSecundario,
                 ),
           )
         else
@@ -127,7 +128,7 @@ class _SelectorHerramientasSheetState
   }
 
   Future<void> _crearNuevaHerramienta() async {
-    final provider = context.read<HerramientasProvider>();
+    final provider = Provider.of<HerramientasProvider>(context, listen: false);
     final idsAntes = provider.herramientas.map((h) => h.id).toSet();
 
     await mostrarDialogoHerramienta(context);
@@ -149,7 +150,7 @@ class _SelectorHerramientasSheetState
 
   @override
   Widget build(BuildContext context) {
-    final herramientas = context.watch<HerramientasProvider>().herramientas;
+    final herramientas = Provider.of<HerramientasProvider>(context).herramientas;
     final filtradas = herramientas.where((h) {
       if (_filtro.isEmpty) return true;
       return h.nombre.toLowerCase().contains(_filtro);
@@ -220,7 +221,7 @@ class _SelectorHerramientasSheetState
                             ? 'Todavía no tienes herramientas. Pulsa "+ Nueva" para añadir la primera.'
                             : 'No hay resultados para "$_filtro".',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.black54),
+                        style: const TextStyle(color: AppColors.textoSecundario),
                       ),
                     )
                   : ListView.builder(

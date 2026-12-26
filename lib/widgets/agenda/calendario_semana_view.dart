@@ -1,5 +1,7 @@
-import 'package:brote/models/cita_calendario.dart';
-import 'package:brote/widgets/tareas/tarea_paleta.dart';
+import 'package:brote/models/models.dart';
+import 'package:brote/theme/theme.dart';
+import 'package:brote/widgets/agenda/agenda_fecha_utils.dart';
+import 'package:brote/widgets/agenda/cita_estado_icono.dart';
 import 'package:material_ui/material_ui.dart';
 
 class CalendarioSemanaView extends StatelessWidget {
@@ -10,9 +12,9 @@ class CalendarioSemanaView extends StatelessWidget {
 
   final DateTime lunesSemana;
   final bool mostrarFinDeSemana;
-  final List<CitaCalendario> citas;
+  final List<ModelCitaCalendario> citas;
   final ValueChanged<DateTime>? onDiaTap;
-  final ValueChanged<CitaCalendario>? onCitaTap;
+  final ValueChanged<ModelCitaCalendario>? onCitaTap;
 
   const CalendarioSemanaView({
     super.key,
@@ -31,7 +33,8 @@ class CalendarioSemanaView extends StatelessWidget {
     int fin = horaFinDefault;
 
     for (final cita in citas) {
-      final enSemana = diasVisibles.any((d) => _esMismoDia(cita.inicio, d));
+      final enSemana =
+          diasVisibles.any((d) => AgendaFechaUtils.esMismoDia(cita.inicio, d));
       if (!enSemana) continue;
 
       if (cita.inicio.hour < inicio) {
@@ -83,14 +86,12 @@ class CalendarioSemanaView extends StatelessWidget {
 }
 
 // =============================================================================
-//  CABECERA DE DÍAS (Lun, Mar, Mié...)
+// CABECERA DE DÍAS (Lun, Mar, Mié...)
 // =============================================================================
 
 class _CabeceraDias extends StatelessWidget {
-  static const _diasCortos = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-
   final List<DateTime> dias;
-  final List<CitaCalendario> citas;
+  final List<ModelCitaCalendario> citas;
   final double anchoColumnaHoras;
   final ValueChanged<DateTime>? onDiaTap;
 
@@ -108,8 +109,8 @@ class _CabeceraDias extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        border: Border(
-          bottom: BorderSide(color: Colors.grey.shade300),
+        border: const Border(
+          bottom: BorderSide(color: AppColors.bordeSuave),
         ),
       ),
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -118,13 +119,15 @@ class _CabeceraDias extends StatelessWidget {
           SizedBox(width: anchoColumnaHoras),
           ...List.generate(dias.length, (i) {
             final dia = dias[i];
-            final horasDia = _horasTotales(_citasDelDia(citas, dia));
+            final horasDia = AgendaFechaUtils.horasTotales(
+              AgendaFechaUtils.citasDelDia(citas, dia),
+            );
 
             return Expanded(
               child: _CeldaCabeceraDia(
-                etiquetaDia: _diasCortos[i],
+                etiquetaDia: AgendaFechaUtils.diasCortos[i],
                 numeroDia: dia.day,
-                esHoy: _esMismoDia(dia, hoy),
+                esHoy: AgendaFechaUtils.esMismoDia(dia, hoy),
                 horasDia: horasDia,
                 onTap: onDiaTap == null ? null : () => onDiaTap!(dia),
               ),
@@ -165,7 +168,7 @@ class _CeldaCabeceraDia extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: esHoy ? primary : Colors.black54,
+              color: esHoy ? primary : AppColors.textoSecundario,
             ),
           ),
           const SizedBox(height: 3),
@@ -181,13 +184,13 @@ class _CeldaCabeceraDia extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.bold,
-                color: esHoy ? Colors.white : Colors.black87,
+                color: esHoy ? AppColors.superficie : AppColors.textoPrincipal,
               ),
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            _formatearHoras(horasDia),
+            AgendaFechaUtils.formatearHoras(horasDia, vacioSiCero: true),
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w500,
@@ -201,18 +204,18 @@ class _CeldaCabeceraDia extends StatelessWidget {
 }
 
 // =============================================================================
-//  REJILLA SEMANAL (Horas a la izquierda + líneas + columnas de días)
+// REJILLA SEMANAL (Horas a la izquierda + líneas + columnas de días)
 // =============================================================================
 
 class _RejillaSemanal extends StatelessWidget {
   final List<DateTime> dias;
-  final List<CitaCalendario> citas;
+  final List<ModelCitaCalendario> citas;
   final int horaInicio;
   final int horaFin;
   final double altoHora;
   final double anchoColumnaHoras;
   final bool mostrarFinDeSemana;
-  final ValueChanged<CitaCalendario>? onCitaTap;
+  final ValueChanged<ModelCitaCalendario>? onCitaTap;
 
   const _RejillaSemanal({
     required this.dias,
@@ -254,7 +257,7 @@ class _RejillaSemanal extends StatelessWidget {
                     children: dias.map((dia) {
                       return Expanded(
                         child: _ColumnaDia(
-                          citasDia: _citasDelDia(citas, dia),
+                          citasDia: AgendaFechaUtils.citasDelDia(citas, dia),
                           horaInicio: horaInicio,
                           altoHora: altoHora,
                           mostrarRemolque: !mostrarFinDeSemana,
@@ -300,9 +303,9 @@ class _ColumnaHoras extends StatelessWidget {
             child: Text(
               '${hora.toString().padLeft(2, '0')}h',
               textAlign: TextAlign.right,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 11,
-                color: Colors.grey.shade600,
+                color: AppColors.textoTerciario,
               ),
             ),
           );
@@ -329,10 +332,10 @@ class _LineasHorarias extends StatelessWidget {
           top: i * altoHora,
           left: 0,
           right: 0,
-          child: Divider(
+          child: const Divider(
             height: 1,
             thickness: 1,
-            color: Colors.grey.shade200,
+            color: AppColors.bordeSuave,
           ),
         );
       }),
@@ -341,11 +344,11 @@ class _LineasHorarias extends StatelessWidget {
 }
 
 class _ColumnaDia extends StatelessWidget {
-  final List<CitaCalendario> citasDia;
+  final List<ModelCitaCalendario> citasDia;
   final int horaInicio;
   final double altoHora;
   final bool mostrarRemolque;
-  final ValueChanged<CitaCalendario>? onCitaTap;
+  final ValueChanged<ModelCitaCalendario>? onCitaTap;
 
   const _ColumnaDia({
     required this.citasDia,
@@ -358,9 +361,9 @@ class _ColumnaDia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         border: Border(
-          left: BorderSide(color: Colors.grey.shade200),
+          left: BorderSide(color: AppColors.bordeSuave),
         ),
       ),
       child: Stack(
@@ -383,7 +386,7 @@ class _ColumnaDia extends StatelessWidget {
 // =============================================================================
 
 class _BloqueCita extends StatelessWidget {
-  final CitaCalendario cita;
+  final ModelCitaCalendario cita;
   final int horaInicio;
   final double altoHora;
   final bool mostrarRemolque;
@@ -450,7 +453,7 @@ class _BloqueCita extends StatelessWidget {
 }
 
 class _ContenidoCitaCompacta extends StatelessWidget {
-  final CitaCalendario cita;
+  final ModelCitaCalendario cita;
   final Color acento;
 
   const _ContenidoCitaCompacta({
@@ -472,19 +475,19 @@ class _ContenidoCitaCompacta extends StatelessWidget {
             style: const TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF1F2421),
+              color: AppColors.textoPrincipal,
             ),
           ),
         ),
         const SizedBox(width: 2),
-        _IconoEstadoCita(estado: cita.estado, acento: acento),
+        CitaEstadoIcono(estado: cita.estado, acento: acento, size: 13),
       ],
     );
   }
 }
 
 class _ContenidoCitaExtendida extends StatelessWidget {
-  final CitaCalendario cita;
+  final ModelCitaCalendario cita;
   final Color acento;
   final double altoDisponible;
   final bool mostrarRemolque;
@@ -507,13 +510,13 @@ class _ContenidoCitaExtendida extends StatelessWidget {
             const Spacer(),
             if (cita.llevarRestos && mostrarRemolque) ...[
               Icon(
-                Icons.local_shipping_outlined,
+                AppIcons.remolque,
                 size: 12,
                 color: acento,
               ),
               const SizedBox(width: 2),
             ],
-            _IconoEstadoCita(estado: cita.estado, acento: acento),
+            CitaEstadoIcono(estado: cita.estado, acento: acento, size: 13),
           ],
         ),
         const SizedBox(height: 2),
@@ -524,7 +527,7 @@ class _ContenidoCitaExtendida extends StatelessWidget {
           style: const TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF1F2421),
+            color: AppColors.textoPrincipal,
           ),
         ),
         if (altoDisponible >= 85) ...[
@@ -542,10 +545,10 @@ class _ContenidoCitaExtendida extends StatelessWidget {
                   cita.tareaNombre,
                   maxLines: maxLineas,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: fontSize,
                     height: lineHeight,
-                    color: Colors.grey.shade800,
+                    color: AppColors.textoSecundario,
                   ),
                 );
               },
@@ -555,62 +558,4 @@ class _ContenidoCitaExtendida extends StatelessWidget {
       ],
     );
   }
-}
-
-class _IconoEstadoCita extends StatelessWidget {
-  final EstadoCitaCalendario estado;
-  final Color acento;
-
-  const _IconoEstadoCita({
-    required this.estado,
-    required this.acento,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    switch (estado) {
-      case EstadoCitaCalendario.pendiente:
-        return Icon(
-          Icons.schedule,
-          size: 13,
-          color: acento.withValues(alpha: 0.85),
-        );
-      case EstadoCitaCalendario.terminadaSinCobrar:
-        return const Icon(
-          Icons.account_balance_wallet_outlined,
-          size: 13,
-          color: Color(0xFFD97706),
-        );
-      case EstadoCitaCalendario.terminadaCobrada:
-        return Icon(
-          Icons.done_all,
-          size: 13,
-          color: acento,
-        );
-      case EstadoCitaCalendario.cancelada:
-        return Icon(
-          Icons.close,
-          size: 13,
-          color: Colors.grey.shade600,
-        );
-    }
-  }
-}
-
-// =============================================================================
-//  UTILIDADES PRIVADAS DE FECHA Y HORAS
-// =============================================================================
-
-bool _esMismoDia(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
-List<CitaCalendario> _citasDelDia(List<CitaCalendario> citas, DateTime dia) =>
-    citas.where((c) => _esMismoDia(c.inicio, dia)).toList();
-
-double _horasTotales(List<CitaCalendario> lista) =>
-    lista.fold(0.0, (acc, c) => acc + c.duracionHoras);
-
-String _formatearHoras(double h) {
-  if (h == 0) return '';
-  return '${h.toStringAsFixed(1).replaceAll('.0', '')}h';
 }

@@ -1,30 +1,31 @@
-import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart';
-import 'package:brote/data/app_database.dart';
+import 'package:brote/models/models.dart';
 import 'package:brote/services/herramientas_service.dart';
+import 'package:flutter/foundation.dart';
 
 class HerramientasProvider extends ChangeNotifier {
   final HerramientasService _service;
 
-  List<Herramienta> _herramientas = [];
+  List<ModelHerramienta> _herramientas = [];
   bool _cargando = false;
 
   HerramientasProvider(this._service);
 
-  List<Herramienta> get herramientas => _herramientas;
+  List<ModelHerramienta> get herramientas => List.unmodifiable(_herramientas);
   bool get cargando => _cargando;
 
-  List<Herramienta> get maquinasConMantenimiento {
-    final lista = _herramientas.where((h) => h.requiereMantenimiento).toList();
-    lista.sort((a, b) => _ratioUso(b).compareTo(_ratioUso(a)));
-    return lista;
+  List<ModelHerramienta> get maquinasConMantenimiento {
+    final lista = _herramientas.where((h) => h.requiereMantenimiento).toList()
+      ..sort((a, b) => _ratioUso(b).compareTo(_ratioUso(a)));
+    return List.unmodifiable(lista);
   }
 
-  List<Herramienta> get herramientasManuales {
-    return _herramientas.where((h) => !h.requiereMantenimiento).toList();
+  List<ModelHerramienta> get herramientasManuales {
+    return List.unmodifiable(
+      _herramientas.where((h) => !h.requiereMantenimiento),
+    );
   }
 
-  double _ratioUso(Herramienta h) {
+  double _ratioUso(ModelHerramienta h) {
     final intervalo = h.intervaloHoras;
     if (intervalo == null || intervalo <= 0) return 0;
     return h.horasDesdeRevision / intervalo;
@@ -41,52 +42,13 @@ class HerramientasProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> agregarHerramienta({
-    required String nombre,
-    bool requiereMantenimiento = false,
-    double horasTotales = 0,
-    double horasDesdeRevision = 0,
-    int? intervaloHoras,
-    String? notasTecnicas,
-  }) async {
-    await _service.insertar(
-      HerramientasCompanion.insert(
-        nombre: nombre.trim(),
-        requiereMantenimiento: Value(requiereMantenimiento),
-        horasTotales: Value(horasTotales),
-        horasDesdeRevision: Value(horasDesdeRevision),
-        intervaloHoras: Value(intervaloHoras),
-        notasTecnicas: Value(
-          notasTecnicas?.trim().isEmpty == true ? null : notasTecnicas?.trim(),
-        ),
-      ),
-    );
+  Future<void> agregarHerramienta(ModelHerramienta herramienta) async {
+    await _service.insertar(herramienta);
     await cargarHerramientas();
   }
 
-  Future<void> editarHerramienta(Herramienta actual, {
-    required String nombre,
-    required bool requiereMantenimiento,
-    required double horasTotales,
-    required double horasDesdeRevision,
-    int? intervaloHoras,
-    String? notasTecnicas,
-  }) async {
-    await _service.actualizar(
-      HerramientasCompanion(
-        id: Value(actual.id),
-        nombre: Value(nombre.trim()),
-        requiereMantenimiento: Value(requiereMantenimiento),
-        horasTotales: Value(horasTotales),
-        horasDesdeRevision: Value(horasDesdeRevision),
-        intervaloHoras: Value(intervaloHoras),
-        ultimaRevision: Value(actual.ultimaRevision),
-        notasTecnicas: Value(
-          notasTecnicas?.trim().isEmpty == true ? null : notasTecnicas?.trim(),
-        ),
-        activo: const Value(true),
-      ),
-    );
+  Future<void> editarHerramienta(ModelHerramienta herramienta) async {
+    await _service.actualizar(herramienta);
     await cargarHerramientas();
   }
 

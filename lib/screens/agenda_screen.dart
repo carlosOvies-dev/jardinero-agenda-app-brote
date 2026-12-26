@@ -1,5 +1,7 @@
-import 'package:brote/models/cita_calendario.dart';
+import 'package:brote/models/models.dart';
 import 'package:brote/providers/citas_provider.dart';
+import 'package:brote/widgets/agenda/agenda_controles.dart';
+import 'package:brote/widgets/agenda/agenda_fecha_utils.dart';
 import 'package:brote/widgets/agenda/calendario_dia_view.dart';
 import 'package:brote/widgets/agenda/calendario_mes_view.dart';
 import 'package:brote/widgets/agenda/calendario_semana_view.dart';
@@ -7,10 +9,6 @@ import 'package:brote/widgets/agenda/cita_detalle_sheet.dart';
 import 'package:brote/widgets/agenda/pendientes_panel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
-enum _ModoPendientes { panel, botonArriba }
-
-enum _VistaCalendario { mes, semana, dia }
 
 class AgendaScreen extends StatefulWidget {
   const AgendaScreen({super.key});
@@ -20,20 +18,10 @@ class AgendaScreen extends StatefulWidget {
 }
 
 class _AgendaScreenState extends State<AgendaScreen> {
-  static const _mesesCortos = [
-    'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-    'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
-  ];
-
-  static const _mesesLargos = [
-    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-  ];
-
   late DateTime _fechaActiva;
-  late List<CitaCalendario> _citasRespaldo;
-  _VistaCalendario _vista = _VistaCalendario.semana;
-  _ModoPendientes _modoAviso = _ModoPendientes.panel;
+  late List<ModelCitaCalendario> _citasRespaldo;
+  AgendaVistaCalendario _vista = AgendaVistaCalendario.semana;
+  AgendaModoPendientes _modoAviso = AgendaModoPendientes.panel;
   bool _incluirFinde = false;
 
   @override
@@ -41,215 +29,115 @@ class _AgendaScreenState extends State<AgendaScreen> {
     super.initState();
     final ahora = DateTime.now();
     _fechaActiva = DateTime(ahora.year, ahora.month, ahora.day);
-    _citasRespaldo = CitaCalendario.generarCitasPrueba();
+    _citasRespaldo = ModelCitaCalendario.generarCitasPrueba();
   }
 
   // ===========================================================================
-  // COMPOSICIÓN PRINCIPAL
+  // COMPOSICIÓN PRINCIPAL (haz Ctrl + Clic en cada widget para abrir su archivo)
   // ===========================================================================
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<CitasProvider>();
-    final enRespaldo = _estaEnRespaldo(provider);
-    final pendientes = _listarPendientes(provider);
-    final citasVisibles = (enRespaldo ? _citasRespaldo : provider.citas)
-        .where((c) => c.estado != EstadoCitaCalendario.cancelada)
-        .toList();
-
     return Scaffold(
       body: Column(
         children: [
-          _buildSelectorModoAviso(),
-          _buildCabeceraFecha(pendientes),
-          _buildSelectorEscala(),
-          if (_modoAviso == _ModoPendientes.panel)
-            PendientesDesplegableBar(
-              pendientes: pendientes,
-              onAccion: _aplicarAccionPendiente,
-            ),
-          Expanded(
-            child: _buildCalendario(citasVisibles),
+          AgendaSelectorModoAvisoBar(
+            modo: _modoAviso,
+            onChanged: (modo) => setState(() => _modoAviso = modo),
           ),
-        ],
-      ),
-    );
-  }
-
-  // ===========================================================================
-  // BLOQUES VISUALES DE LA PANTALLA
-  // ===========================================================================
-
-  Widget _buildSelectorModoAviso() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
-      child: SizedBox(
-        width: double.infinity,
-        child: SegmentedButton<_ModoPendientes>(
-          showSelectedIcon: false,
-          style: const ButtonStyle(
-            visualDensity: VisualDensity.compact,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          AgendaCabeceraFechaBar(
+            titulo: _etiquetaPeriodo(),
+            onAnterior: () => _desplazarPeriodo(-1),
+            onSiguiente: () => _desplazarPeriodo(1),
+            onVolverAHoy: _volverAHoy,
+            badgePendientes: _modoAviso == AgendaModoPendientes.botonArriba
+                ? Consumer<CitasProvider>(
+                    builder: (context, provider, _) {
+                      final pendientes = _listarPendientes(provider);
+                      if (pendientes.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: PendientesChipBoton(
+                          cantidad: pendientes.length,
+                          onTap: () => mostrarSheetPendientes(
+                            context: context,
+                            obtenerPendientes: () => _listarPendientes(
+                              Provider.of<CitasProvider>(
+                                context,
+                                listen: false,
+                              ),
+                            ),
+                            onAccion: _aplicarAccionPendiente,
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                : null,
           ),
-          segments: const [
-            ButtonSegment(
-              value: _ModoPendientes.panel,
-              label: Text('Panel desplegable'),
-            ),
-            ButtonSegment(
-              value: _ModoPendientes.botonArriba,
-              label: Text('Botón arriba'),
-            ),
-          ],
-          selected: {_modoAviso},
-          onSelectionChanged: (sel) => setState(() => _modoAviso = sel.first),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCabeceraFecha(List<CitaCalendario> pendientes) {
-    final mostrarBotonPendientes =
-        _modoAviso == _ModoPendientes.botonArriba && pendientes.isNotEmpty;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 2, 12, 2),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => _desplazarPeriodo(-1),
-            icon: const Icon(Icons.chevron_left),
-            visualDensity: VisualDensity.compact,
-            tooltip: 'Anterior',
+          AgendaSelectorEscalaBar(
+            vista: _vista,
+            incluirFinde: _incluirFinde,
+            onVistaChanged: (vista) => setState(() => _vista = vista),
+            onIncluirFindeChanged: (valor) =>
+                setState(() => _incluirFinde = valor),
           ),
-          Expanded(
-            child: GestureDetector(
-              onTap: _volverAHoy,
-              child: Text(
-                _etiquetaPeriodo(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-            ),
-          ),
-          IconButton(
-            onPressed: () => _desplazarPeriodo(1),
-            icon: const Icon(Icons.chevron_right),
-            visualDensity: VisualDensity.compact,
-            tooltip: 'Siguiente',
-          ),
-          if (mostrarBotonPendientes) ...[
-            PendientesChipBoton(
-              cantidad: pendientes.length,
-              onTap: () => mostrarSheetPendientes(
-                context: context,
-                obtenerPendientes: () =>
-                    _listarPendientes(context.read<CitasProvider>()),
+          if (_modoAviso == AgendaModoPendientes.panel)
+            Consumer<CitasProvider>(
+              builder: (_, provider, _) => PendientesDesplegableBar(
+                pendientes: _listarPendientes(provider),
                 onAccion: _aplicarAccionPendiente,
               ),
             ),
-            const SizedBox(width: 6),
-          ],
-          TextButton(
-            onPressed: _volverAHoy,
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: const Text('Hoy'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSelectorEscala() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
-      child: Row(
-        children: [
           Expanded(
-            child: SegmentedButton<_VistaCalendario>(
-              showSelectedIcon: false,
-              style: const ButtonStyle(
-                visualDensity: VisualDensity.compact,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              segments: const [
-                ButtonSegment(value: _VistaCalendario.mes, label: Text('Mes')),
-                ButtonSegment(
-                  value: _VistaCalendario.semana,
-                  label: Text('Semana'),
-                ),
-                ButtonSegment(value: _VistaCalendario.dia, label: Text('Día')),
-              ],
-              selected: {_vista},
-              onSelectionChanged: (sel) => setState(() => _vista = sel.first),
+            child: Consumer<CitasProvider>(
+              builder: (_, provider, _) {
+                final citasVisibles = _listarCitasVisibles(provider);
+                return switch (_vista) {
+                  AgendaVistaCalendario.mes => CalendarioMesView(
+                      diaSeleccionado: _fechaActiva,
+                      citas: citasVisibles,
+                      onDiaSeleccionado: (dia) =>
+                          setState(() => _fechaActiva = dia),
+                      onAbrirDia: _saltarADia,
+                      onCitaTap: _mostrarDetalle,
+                    ),
+                  AgendaVistaCalendario.semana => CalendarioSemanaView(
+                      lunesSemana: AgendaFechaUtils.inicioSemana(_fechaActiva),
+                      mostrarFinDeSemana: _incluirFinde,
+                      citas: citasVisibles,
+                      onDiaTap: _saltarADia,
+                      onCitaTap: _mostrarDetalle,
+                    ),
+                  AgendaVistaCalendario.dia => CalendarioDiaView(
+                      dia: _fechaActiva,
+                      citas: citasVisibles,
+                      onCitaTap: _mostrarDetalle,
+                    ),
+                };
+              },
             ),
           ),
-          if (_vista == _VistaCalendario.semana) ...[
-            const SizedBox(width: 8),
-            SegmentedButton<bool>(
-              showSelectedIcon: false,
-              style: const ButtonStyle(
-                visualDensity: VisualDensity.compact,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              segments: const [
-                ButtonSegment(value: false, label: Text('L-V')),
-                ButtonSegment(value: true, label: Text('L-D')),
-              ],
-              selected: {_incluirFinde},
-              onSelectionChanged: (sel) =>
-                  setState(() => _incluirFinde = sel.first),
-            ),
-          ],
         ],
       ),
     );
-  }
-
-  Widget _buildCalendario(List<CitaCalendario> citasVisibles) {
-    return switch (_vista) {
-      _VistaCalendario.mes => CalendarioMesView(
-          diaSeleccionado: _fechaActiva,
-          citas: citasVisibles,
-          onDiaSeleccionado: (dia) => setState(() => _fechaActiva = dia),
-          onAbrirDia: _saltarADia,
-          onCitaTap: _mostrarDetalle,
-        ),
-      _VistaCalendario.semana => CalendarioSemanaView(
-          lunesSemana: _inicioSemana,
-          mostrarFinDeSemana: _incluirFinde,
-          citas: citasVisibles,
-          onDiaTap: _saltarADia,
-          onCitaTap: _mostrarDetalle,
-        ),
-      _VistaCalendario.dia => CalendarioDiaView(
-          dia: _fechaActiva,
-          citas: citasVisibles,
-          onCitaTap: _mostrarDetalle,
-        ),
-    };
   }
 
   // ===========================================================================
   // LÓGICA DE FECHAS, PROVIDER Y ACCIONES
   // ===========================================================================
 
-  DateTime get _inicioSemana =>
-      _fechaActiva.subtract(Duration(days: _fechaActiva.weekday - 1));
-
   bool _estaEnRespaldo(CitasProvider provider) =>
       provider.citas.isEmpty && provider.pendientesAnteriores.isEmpty;
 
-  List<CitaCalendario> _listarPendientes(CitasProvider provider) {
+  List<ModelCitaCalendario> _listarCitasVisibles(CitasProvider provider) {
+    final fuente = _estaEnRespaldo(provider) ? _citasRespaldo : provider.citas;
+    return fuente
+        .where((c) => c.estado != EstadoCitaCalendario.cancelada)
+        .toList();
+  }
+
+  List<ModelCitaCalendario> _listarPendientes(CitasProvider provider) {
     final lista = _estaEnRespaldo(provider)
         ? _citasRespaldo.where((c) => c.esPendienteAnterior).toList()
         : [...provider.pendientesAnteriores];
@@ -260,16 +148,16 @@ class _AgendaScreenState extends State<AgendaScreen> {
   void _desplazarPeriodo(int paso) {
     setState(() {
       switch (_vista) {
-        case _VistaCalendario.mes:
+        case AgendaVistaCalendario.mes:
           _fechaActiva =
               DateTime(_fechaActiva.year, _fechaActiva.month + paso, 1);
-        case _VistaCalendario.semana:
+        case AgendaVistaCalendario.semana:
           _fechaActiva = _fechaActiva.add(Duration(days: paso * 7));
-        case _VistaCalendario.dia:
+        case AgendaVistaCalendario.dia:
           _fechaActiva = _fechaActiva.add(Duration(days: paso));
       }
     });
-    context.read<CitasProvider>().cargarMes(_fechaActiva);
+    Provider.of<CitasProvider>(context, listen: false).cargarMes(_fechaActiva);
   }
 
   void _volverAHoy() {
@@ -277,22 +165,22 @@ class _AgendaScreenState extends State<AgendaScreen> {
     setState(() {
       _fechaActiva = DateTime(ahora.year, ahora.month, ahora.day);
     });
-    context.read<CitasProvider>().cargarMes(_fechaActiva);
+    Provider.of<CitasProvider>(context, listen: false).cargarMes(_fechaActiva);
   }
 
   void _saltarADia(DateTime dia) {
     setState(() {
       _fechaActiva = DateTime(dia.year, dia.month, dia.day);
-      _vista = _VistaCalendario.dia;
+      _vista = AgendaVistaCalendario.dia;
     });
-    context.read<CitasProvider>().cargarMes(_fechaActiva);
+    Provider.of<CitasProvider>(context, listen: false).cargarMes(_fechaActiva);
   }
 
   Future<void> _guardarEstado(
     int citaId,
     EstadoCitaCalendario nuevoEstado,
   ) async {
-    final provider = context.read<CitasProvider>();
+    final provider = Provider.of<CitasProvider>(context, listen: false);
 
     if (_estaEnRespaldo(provider)) {
       setState(() {
@@ -307,17 +195,21 @@ class _AgendaScreenState extends State<AgendaScreen> {
     await provider.cambiarEstado(citaId, nuevoEstado);
   }
 
-  void _mostrarDetalle(CitaCalendario cita) {
+  void _mostrarDetalle(ModelCitaCalendario cita) {
     mostrarDetalleCitaSheet(
       context: context,
       cita: cita,
       onCambiarEstado: (estado) => _guardarEstado(cita.id, estado),
-      onReprogramar: () => _avisarPendienteDeIssue('Reprogramar ${cita.clienteNombre}'),
+      onReprogramar: () =>
+          _avisarPendienteDeIssue('Reprogramar ${cita.clienteNombre}'),
       onEditar: () => _avisarPendienteDeIssue('Editar cita'),
     );
   }
 
-  void _aplicarAccionPendiente(CitaCalendario cita, AccionPendiente accion) {
+  void _aplicarAccionPendiente(
+    ModelCitaCalendario cita,
+    AccionPendiente accion,
+  ) {
     switch (accion) {
       case AccionPendiente.reprogramar:
         _avisarPendienteDeIssue('Reprogramar ${cita.clienteNombre}');
@@ -338,17 +230,17 @@ class _AgendaScreenState extends State<AgendaScreen> {
   }
 
   String _etiquetaPeriodo() {
-    if (_vista == _VistaCalendario.mes) {
-      return '${_mesesLargos[_fechaActiva.month - 1]} ${_fechaActiva.year}';
+    if (_vista == AgendaVistaCalendario.mes) {
+      return '${AgendaFechaUtils.mesesLargos[_fechaActiva.month - 1]} ${_fechaActiva.year}';
     }
-    if (_vista == _VistaCalendario.dia) {
-      return '${_fechaActiva.day} ${_mesesCortos[_fechaActiva.month - 1]} ${_fechaActiva.year}';
+    if (_vista == AgendaVistaCalendario.dia) {
+      return '${AgendaFechaUtils.diaCortoConMes(_fechaActiva)} ${_fechaActiva.year}';
     }
 
-    final lunes = _inicioSemana;
+    final lunes = AgendaFechaUtils.inicioSemana(_fechaActiva);
     final cierre = lunes.add(Duration(days: _incluirFinde ? 6 : 4));
-    final mesLunes = _mesesCortos[lunes.month - 1];
-    final mesCierre = _mesesCortos[cierre.month - 1];
+    final mesLunes = AgendaFechaUtils.mesesCortos[lunes.month - 1];
+    final mesCierre = AgendaFechaUtils.mesesCortos[cierre.month - 1];
 
     return lunes.month == cierre.month
         ? '${lunes.day} – ${cierre.day} $mesLunes'
