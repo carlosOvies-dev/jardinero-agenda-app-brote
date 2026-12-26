@@ -1,13 +1,14 @@
 import 'dart:io';
 
-import 'package:brote/models/cita_calendario.dart';
+import 'package:brote/models/models.dart';
 import 'package:brote/services/ubicacion_service.dart';
 import 'package:brote/theme/theme.dart';
+import 'package:brote/widgets/agenda/agenda_fecha_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> mostrarDetalleCitaSheet({
   required BuildContext context,
-  required CitaCalendario cita,
+  required ModelCitaCalendario cita,
   required ValueChanged<EstadoCitaCalendario> onCambiarEstado,
   required VoidCallback onReprogramar,
   VoidCallback? onEditar,
@@ -38,15 +39,7 @@ Future<void> mostrarDetalleCitaSheet({
 }
 
 class _CitaDetalleSheet extends StatelessWidget {
-  static const _diasSemana = [
-    'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo',
-  ];
-  static const _meses = [
-    'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-    'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
-  ];
-
-  final CitaCalendario cita;
+  final ModelCitaCalendario cita;
   final ValueChanged<EstadoCitaCalendario> onCambiarEstado;
   final VoidCallback onReprogramar;
   final VoidCallback? onEditar;
@@ -57,19 +50,6 @@ class _CitaDetalleSheet extends StatelessWidget {
     required this.onReprogramar,
     this.onEditar,
   });
-
-  String _hora(DateTime dt) =>
-      '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-
-  String _fmtNum(double v) =>
-      v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(2).replaceAll('.', ',');
-
-  String _textoFechaHorario() {
-    final diaSem = _diasSemana[cita.inicio.weekday - 1];
-    final mes = _meses[cita.inicio.month - 1];
-    final dur = _fmtNum(cita.duracionHoras);
-    return '$diaSem ${cita.inicio.day} $mes · ${_hora(cita.inicio)} – ${_hora(cita.fin)} (${dur}h)';
-  }
 
   Future<void> _abrirMaps(BuildContext context) async {
     final ok = await UbicacionService().abrirEnGoogleMaps(
@@ -86,30 +66,32 @@ class _CitaDetalleSheet extends StatelessWidget {
     final (IconData icono, String texto, Color color, Color fondo) =
         switch (cita.estado) {
       EstadoCitaCalendario.pendiente => (
-          Icons.schedule,
-          cita.esPendienteAnterior ? 'Pendiente (día anterior)' : 'Pendiente de realizar',
-          cita.esPendienteAnterior ? const Color(0xFFB45309) : acento,
+          AppIcons.estadoPendiente,
           cita.esPendienteAnterior
-              ? const Color(0xFFFFF4DC)
+              ? 'Pendiente (día anterior)'
+              : 'Pendiente de realizar',
+          cita.esPendienteAnterior ? AppColors.ambar : acento,
+          cita.esPendienteAnterior
+              ? AppColors.ambarChipFondo
               : acento.withValues(alpha: 0.12),
         ),
       EstadoCitaCalendario.terminadaSinCobrar => (
-          Icons.account_balance_wallet_outlined,
+          AppIcons.estadoSinCobrar,
           'Realizada · Sin cobrar',
-          const Color(0xFFB45309),
-          const Color(0xFFFFF4DC),
+          AppColors.ambar,
+          AppColors.ambarChipFondo,
         ),
       EstadoCitaCalendario.terminadaCobrada => (
-          Icons.done_all,
+          AppIcons.estadoCobrada,
           'Realizada y cobrada',
-          const Color(0xFF2E7D32),
-          const Color(0xFFE5F3E8),
+          AppColors.cobrada,
+          AppColors.cobradaFondo,
         ),
       EstadoCitaCalendario.cancelada => (
-          Icons.cancel_outlined,
+          AppIcons.estadoCancelada,
           'Cancelada',
-          Colors.grey.shade700,
-          Colors.grey.shade200,
+          AppColors.cancelada,
+          AppColors.canceladaFondo,
         ),
     };
 
@@ -141,8 +123,8 @@ class _CitaDetalleSheet extends StatelessWidget {
     final ruta = cita.fotoCasaPath;
     final tieneFoto =
         ruta != null && ruta.isNotEmpty && File(ruta).existsSync();
-    final tieneDireccion =
-        cita.clienteDireccion != null && cita.clienteDireccion!.trim().isNotEmpty;
+    final tieneDireccion = cita.clienteDireccion != null &&
+        cita.clienteDireccion!.trim().isNotEmpty;
 
     return Stack(
       children: [
@@ -194,9 +176,10 @@ class _CitaDetalleSheet extends StatelessWidget {
               onPressed: () => _abrirMaps(context),
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
-              icon: const Icon(Icons.directions, size: 18),
+              icon: const Icon(AppIcons.rutaMaps, size: 18),
               label: const Text('Maps'),
             ),
           ),
@@ -219,16 +202,16 @@ class _CitaDetalleSheet extends StatelessWidget {
             onPressed: () =>
                 Navigator.pop(ctx, EstadoCitaCalendario.terminadaSinCobrar),
             icon: const Icon(
-              Icons.account_balance_wallet_outlined,
+              AppIcons.estadoSinCobrar,
               size: 18,
-              color: Color(0xFFD97706),
+              color: AppColors.ambarIcono,
             ),
             label: const Text('Sin cobrar'),
           ),
           FilledButton.icon(
             onPressed: () =>
                 Navigator.pop(ctx, EstadoCitaCalendario.terminadaCobrada),
-            icon: const Icon(Icons.done_all, size: 18),
+            icon: const Icon(AppIcons.estadoCobrada, size: 18),
             label: const Text('Sí, cobrado'),
           ),
         ],
@@ -257,7 +240,6 @@ class _CitaDetalleSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Barra superior: título + Editar
             Row(
               children: [
                 Expanded(
@@ -277,16 +259,10 @@ class _CitaDetalleSheet extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-
-            // Banner de foto de casa / tarea + botón Maps
             _buildCabeceraFoto(context, paleta),
             const SizedBox(height: 14),
-
-            // Estado actual
             _buildEstadoChip(paleta.acento),
             const SizedBox(height: 10),
-
-            // Cliente y horario
             Text(
               cita.clienteNombre,
               style: theme.textTheme.headlineSmall?.copyWith(
@@ -296,14 +272,21 @@ class _CitaDetalleSheet extends StatelessWidget {
             const SizedBox(height: 4),
             Row(
               children: [
-                Icon(Icons.calendar_today_outlined,
-                    size: 15, color: Colors.grey.shade700),
+                const Icon(
+                  AppIcons.calendario,
+                  size: 15,
+                  color: AppColors.textoSecundario,
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    _textoFechaHorario(),
+                    AgendaFechaUtils.rangoHorarioDetalle(
+                      cita.inicio,
+                      cita.fin,
+                      cita.duracionHoras,
+                    ),
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey.shade800,
+                      color: AppColors.textoPrincipal,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -315,14 +298,17 @@ class _CitaDetalleSheet extends StatelessWidget {
               const SizedBox(height: 4),
               Row(
                 children: [
-                  Icon(Icons.place_outlined,
-                      size: 16, color: Colors.grey.shade700),
+                  const Icon(
+                    AppIcons.ubicacion,
+                    size: 16,
+                    color: AppColors.textoSecundario,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       cita.clienteDireccion!,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.grey.shade700,
+                        color: AppColors.textoSecundario,
                       ),
                     ),
                   ),
@@ -334,22 +320,22 @@ class _CitaDetalleSheet extends StatelessWidget {
               const SizedBox(height: 4),
               Row(
                 children: [
-                  Icon(Icons.phone_outlined,
-                      size: 15, color: Colors.grey.shade700),
+                  const Icon(
+                    AppIcons.telefono,
+                    size: 15,
+                    color: AppColors.textoSecundario,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     cita.clienteTelefono!,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.grey.shade700,
+                      color: AppColors.textoSecundario,
                     ),
                   ),
                 ],
               ),
             ],
-
             const Divider(height: 24),
-
-            // Tarea principal
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -377,8 +363,6 @@ class _CitaDetalleSheet extends StatelessWidget {
                 ],
               ),
             ),
-
-            // Herramientas y carga
             if (tieneHerramientas) ...[
               const SizedBox(height: 16),
               Text(
@@ -393,12 +377,12 @@ class _CitaDetalleSheet extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   if (cita.llevarRestos)
-                    Chip(
-                      avatar: const Icon(Icons.local_shipping_outlined, size: 17),
-                      label: const Text('Remolque (restos)'),
+                    const Chip(
+                      avatar: Icon(AppIcons.remolque, size: 17),
+                      label: Text('Remolque (restos)'),
                       visualDensity: VisualDensity.compact,
-                      backgroundColor: const Color(0xFFFFF4DC),
-                      side: const BorderSide(color: Color(0xFFE5B567)),
+                      backgroundColor: AppColors.ambarChipFondo,
+                      side: BorderSide(color: AppColors.ambarBorde),
                     ),
                   ...cita.herramientas.map(
                     (h) => Chip(
@@ -409,15 +393,13 @@ class _CitaDetalleSheet extends StatelessWidget {
                 ],
               ),
             ],
-
-            // Cobro estimado (solo visible en el detalle, no en el calendario)
             if (cita.importeEstimado != null) ...[
               const SizedBox(height: 16),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
+                  color: AppColors.superficieSuave,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -437,7 +419,7 @@ class _CitaDetalleSheet extends StatelessWidget {
                             Text(
                               cita.desgloseCobro!,
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: Colors.grey.shade700,
+                                color: AppColors.textoSecundario,
                               ),
                             ),
                           ],
@@ -445,7 +427,7 @@ class _CitaDetalleSheet extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${_fmtNum(cita.importeEstimado!)} €',
+                      '${AgendaFechaUtils.formatearNumero(cita.importeEstimado!)} €',
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: paleta.textoAcento,
@@ -455,8 +437,6 @@ class _CitaDetalleSheet extends StatelessWidget {
                 ),
               ),
             ],
-
-            // Notas
             if (tieneNotas) ...[
               const SizedBox(height: 16),
               Text(
@@ -469,14 +449,11 @@ class _CitaDetalleSheet extends StatelessWidget {
               Text(
                 cita.notas!,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: Colors.grey.shade800,
+                  color: AppColors.textoPrincipal,
                 ),
               ),
             ],
-
             const SizedBox(height: 20),
-
-            // Acciones principales según estado
             if (cita.estado == EstadoCitaCalendario.pendiente) ...[
               SizedBox(
                 width: double.infinity,
@@ -492,7 +469,7 @@ class _CitaDetalleSheet extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: onReprogramar,
-                      icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                      icon: const Icon(AppIcons.reprogramar, size: 18),
                       label: const Text('Reprogramar'),
                     ),
                   ),
@@ -502,9 +479,9 @@ class _CitaDetalleSheet extends StatelessWidget {
                       onPressed: () =>
                           onCambiarEstado(EstadoCitaCalendario.cancelada),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red.shade700,
+                        foregroundColor: AppColors.estadoPeligro,
                       ),
-                      icon: const Icon(Icons.cancel_outlined, size: 18),
+                      icon: const Icon(AppIcons.estadoCancelada, size: 18),
                       label: const Text('Cancelar'),
                     ),
                   ),
@@ -517,7 +494,7 @@ class _CitaDetalleSheet extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: () =>
                       onCambiarEstado(EstadoCitaCalendario.terminadaCobrada),
-                  icon: const Icon(Icons.done_all),
+                  icon: const Icon(AppIcons.estadoCobrada),
                   label: const Text('Marcar como cobrada'),
                 ),
               ),

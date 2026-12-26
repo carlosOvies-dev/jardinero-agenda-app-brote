@@ -1,8 +1,10 @@
 import 'dart:io';
 
-import 'package:brote/models/cita_calendario.dart';
+import 'package:brote/models/models.dart';
 import 'package:brote/services/ubicacion_service.dart';
 import 'package:brote/theme/theme.dart';
+import 'package:brote/widgets/agenda/agenda_fecha_utils.dart';
+import 'package:brote/widgets/agenda/cita_estado_icono.dart';
 import 'package:material_ui/material_ui.dart';
 
 class CalendarioDiaView extends StatelessWidget {
@@ -12,8 +14,8 @@ class CalendarioDiaView extends StatelessWidget {
   static const double anchoColumnaHoras = 50.0;
 
   final DateTime dia;
-  final List<CitaCalendario> citas;
-  final ValueChanged<CitaCalendario>? onCitaTap;
+  final List<ModelCitaCalendario> citas;
+  final ValueChanged<ModelCitaCalendario>? onCitaTap;
 
   const CalendarioDiaView({
     super.key,
@@ -22,13 +24,7 @@ class CalendarioDiaView extends StatelessWidget {
     this.onCitaTap,
   });
 
-  List<CitaCalendario> get _citasDelDia {
-    final lista = citas.where((c) => _esMismoDia(c.inicio, dia)).toList()
-      ..sort((a, b) => a.inicio.compareTo(b.inicio));
-    return lista;
-  }
-
-  (int, int) _calcularRangoHoras(List<CitaCalendario> citasDia) {
+  (int, int) _calcularRangoHoras(List<ModelCitaCalendario> citasDia) {
     int inicio = horaInicioDefault;
     int fin = horaFinDefault;
 
@@ -50,7 +46,7 @@ class CalendarioDiaView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final citasDia = _citasDelDia;
+    final citasDia = AgendaFechaUtils.citasDelDia(citas, dia);
     final (horaInicio, horaFin) = _calcularRangoHoras(citasDia);
 
     return Column(
@@ -77,7 +73,7 @@ class CalendarioDiaView extends StatelessWidget {
 
 class _ResumenDiaBar extends StatelessWidget {
   final DateTime dia;
-  final List<CitaCalendario> citasDia;
+  final List<ModelCitaCalendario> citasDia;
 
   const _ResumenDiaBar({
     required this.dia,
@@ -86,27 +82,28 @@ class _ResumenDiaBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totalHoras =
-        citasDia.fold(0.0, (acc, c) => acc + c.duracionHoras);
+    final totalHoras = AgendaFechaUtils.horasTotales(citasDia);
     final totalCasas = citasDia.length;
     final textoResumen = totalCasas == 0
         ? 'Día libre'
-        : '${_formatearHoras(totalHoras)} · $totalCasas ${totalCasas == 1 ? 'casa' : 'casas'}';
+        : '${AgendaFechaUtils.formatearHoras(totalHoras)} · $totalCasas ${totalCasas == 1 ? 'casa' : 'casas'}';
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        border: Border(
-          bottom: BorderSide(color: Colors.grey.shade300),
+        border: const Border(
+          bottom: BorderSide(color: AppColors.bordeSuave),
         ),
       ),
       child: Row(
         children: [
           Expanded(
             child: Text(
-              _esMismoDia(dia, DateTime.now()) ? 'Hoy' : _nombreDiaLargo(dia),
+              AgendaFechaUtils.esMismoDia(dia, DateTime.now())
+                  ? 'Hoy'
+                  : AgendaFechaUtils.nombreDiaLargo(dia),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
@@ -132,12 +129,12 @@ class _ResumenDiaBar extends StatelessWidget {
 // =============================================================================
 
 class _LineaHorariaDia extends StatelessWidget {
-  final List<CitaCalendario> citasDia;
+  final List<ModelCitaCalendario> citasDia;
   final int horaInicio;
   final int horaFin;
   final double altoHora;
   final double anchoColumnaHoras;
-  final ValueChanged<CitaCalendario>? onCitaTap;
+  final ValueChanged<ModelCitaCalendario>? onCitaTap;
 
   const _LineaHorariaDia({
     required this.citasDia,
@@ -218,9 +215,9 @@ class _ColumnaHorasDia extends StatelessWidget {
             child: Text(
               '${hora.toString().padLeft(2, '0')}:00',
               textAlign: TextAlign.right,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 11,
-                color: Colors.grey.shade600,
+                color: AppColors.textoTerciario,
               ),
             ),
           );
@@ -247,10 +244,10 @@ class _LineasHorariasDia extends StatelessWidget {
           top: i * altoHora,
           left: 0,
           right: 0,
-          child: Divider(
+          child: const Divider(
             height: 1,
             thickness: 1,
-            color: Colors.grey.shade200,
+            color: AppColors.bordeSuave,
           ),
         );
       }),
@@ -263,7 +260,7 @@ class _LineasHorariasDia extends StatelessWidget {
 // =============================================================================
 
 class _BloqueCitaDia extends StatelessWidget {
-  final CitaCalendario cita;
+  final ModelCitaCalendario cita;
   final int horaInicio;
   final double altoHora;
   final VoidCallback? onTap;
@@ -343,7 +340,7 @@ class _BloqueCitaDia extends StatelessWidget {
                       onPressed: () => _abrirMaps(context),
                       visualDensity: VisualDensity.compact,
                       tooltip: 'Cómo llegar en Google Maps',
-                      icon: const Icon(Icons.directions, size: 18),
+                      icon: const Icon(AppIcons.rutaMaps, size: 18),
                     ),
                   ],
                 ],
@@ -392,7 +389,7 @@ class _MiniaturaCasaDia extends StatelessWidget {
       height: lado,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.72),
+        color: AppColors.superficie.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: acento.withValues(alpha: 0.25)),
       ),
@@ -405,7 +402,7 @@ class _MiniaturaCasaDia extends StatelessWidget {
 }
 
 class _InfoCitaDia extends StatelessWidget {
-  final CitaCalendario cita;
+  final ModelCitaCalendario cita;
   final Color acento;
   final double altoDisponible;
 
@@ -417,7 +414,8 @@ class _InfoCitaDia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final horario = '${_hora(cita.inicio)} – ${_hora(cita.fin)}';
+    final horario =
+        '${AgendaFechaUtils.hora(cita.inicio)} – ${AgendaFechaUtils.hora(cita.fin)}';
     final mostrarExtras = altoDisponible >= 74;
     final mostrarHerramientas =
         altoDisponible >= 104 && cita.herramientas.isNotEmpty;
@@ -436,12 +434,12 @@ class _InfoCitaDia extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF1F2421),
+                  color: AppColors.textoPrincipal,
                 ),
               ),
             ),
             const SizedBox(width: 6),
-            _IconoEstadoDia(estado: cita.estado, acento: acento),
+            CitaEstadoIcono(estado: cita.estado, acento: acento),
           ],
         ),
         const SizedBox(height: 2),
@@ -449,17 +447,17 @@ class _InfoCitaDia extends StatelessWidget {
           '${cita.tareaNombre} · $horario',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w500,
-            color: Colors.grey.shade800,
+            color: AppColors.textoSecundario,
           ),
         ),
         if (mostrarExtras && cita.llevarRestos) ...[
           const SizedBox(height: 5),
           Row(
             children: [
-              Icon(Icons.local_shipping_outlined, size: 14, color: acento),
+              Icon(AppIcons.remolque, size: 14, color: acento),
               const SizedBox(width: 4),
               Text(
                 'Remolque (restos)',
@@ -476,16 +474,20 @@ class _InfoCitaDia extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              Icon(Icons.build_outlined, size: 13, color: Colors.grey.shade700),
+              const Icon(
+                AppIcons.mantenimiento,
+                size: 13,
+                color: AppColors.textoSecundario,
+              ),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   cita.herramientas.join(' · '),
                   maxLines: altoDisponible >= 145 ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 11.5,
-                    color: Colors.grey.shade700,
+                    color: AppColors.textoSecundario,
                   ),
                 ),
               ),
@@ -496,62 +498,3 @@ class _InfoCitaDia extends StatelessWidget {
     );
   }
 }
-
-class _IconoEstadoDia extends StatelessWidget {
-  final EstadoCitaCalendario estado;
-  final Color acento;
-
-  const _IconoEstadoDia({
-    required this.estado,
-    required this.acento,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    switch (estado) {
-      case EstadoCitaCalendario.pendiente:
-        return Icon(
-          Icons.schedule,
-          size: 16,
-          color: acento.withValues(alpha: 0.9),
-        );
-      case EstadoCitaCalendario.terminadaSinCobrar:
-        return const Icon(
-          Icons.account_balance_wallet_outlined,
-          size: 16,
-          color: Color(0xFFD97706),
-        );
-      case EstadoCitaCalendario.terminadaCobrada:
-        return Icon(
-          Icons.done_all,
-          size: 16,
-          color: acento,
-        );
-      case EstadoCitaCalendario.cancelada:
-        return Icon(
-          Icons.close,
-          size: 16,
-          color: Colors.grey.shade600,
-        );
-    }
-  }
-}
-
-// =============================================================================
-// UTILIDADES DE FECHA Y FORMATO
-// =============================================================================
-
-const _diasSemanaLargo = [
-  'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo',
-];
-
-bool _esMismoDia(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
-String _hora(DateTime dt) =>
-    '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-
-String _nombreDiaLargo(DateTime d) => _diasSemanaLargo[d.weekday - 1];
-
-String _formatearHoras(double h) =>
-    '${h.toStringAsFixed(1).replaceAll('.0', '')}h';

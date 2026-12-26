@@ -1,6 +1,5 @@
 import 'package:brote/data/app_database.dart';
-import 'package:brote/data/enums.dart';
-import 'package:brote/models/cita_calendario.dart';
+import 'package:brote/models/models.dart';
 import 'package:drift/drift.dart';
 
 class CitasService {
@@ -9,7 +8,7 @@ class CitasService {
   CitasService(this._db);
 
   /// Devuelve las citas dentro de [desde, hasta) ya montadas para el calendario.
-  Future<List<CitaCalendario>> obtenerEnRango(
+  Future<List<ModelCitaCalendario>> obtenerEnRango(
     DateTime desde,
     DateTime hasta,
   ) async {
@@ -26,7 +25,7 @@ class CitasService {
   }
 
   /// Devuelve citas en estado pendiente anteriores a hoy (00:00).
-  Future<List<CitaCalendario>> obtenerPendientesAnteriores() async {
+  Future<List<ModelCitaCalendario>> obtenerPendientesAnteriores() async {
     final ahora = DateTime.now();
     final inicioHoy = DateTime(ahora.year, ahora.month, ahora.day);
 
@@ -43,13 +42,17 @@ class CitasService {
   }
 
   /// Actualiza el estado de una cita (pendiente / sin cobrar / cobrada).
-  Future<void> actualizarEstado(int citaId, EstadoCita nuevoEstado) async {
+  Future<void> actualizarEstado(
+    int citaId,
+    EstadoCitaCalendario nuevoEstado,
+  ) async {
+    final estadoDb = _mapearEstadoHaciaDb(nuevoEstado);
     final fechaCobro =
-        nuevoEstado == EstadoCita.terminadaCobrada ? DateTime.now() : null;
+        estadoDb == EstadoCita.terminadaCobrada ? DateTime.now() : null;
 
     await (_db.update(_db.citas)..where((c) => c.id.equals(citaId))).write(
       CitasCompanion(
-        estado: Value(nuevoEstado),
+        estado: Value(estadoDb),
         fechaCobro: Value(fechaCobro),
       ),
     );
@@ -63,7 +66,9 @@ class CitasService {
   // ---------------------------------------------------------------------------
   // ENSAMBLAJE DE Citas + Clientes + Tareas + Herramientas (sin consultas N+1)
   // ---------------------------------------------------------------------------
-  Future<List<CitaCalendario>> _ensamblarCitas(List<Cita> citasRaw) async {
+  Future<List<ModelCitaCalendario>> _ensamblarCitas(
+    List<Cita> citasRaw,
+  ) async {
     if (citasRaw.isEmpty) return [];
 
     final citaIds = citasRaw.map((c) => c.id).toSet();
@@ -82,13 +87,13 @@ class CitasService {
     final tareaIds = citaTareasList.map((ct) => ct.tareaId).toSet();
 
     final tareasCatalogoList = tareaIds.isEmpty
-        ? <dynamic>[]
+        ? <TareasCatalogoData>[]
         : await (_db.select(_db.tareasCatalogo)
               ..where((t) => t.id.isIn(tareaIds)))
             .get();
     final mapaCatalogo = {for (final t in tareasCatalogoList) t.id: t};
 
-    final tareasPorCita = <int, List<dynamic>>{};
+    final tareasPorCita = <int, List<CitaTarea>>{};
     for (final ct in citaTareasList) {
       tareasPorCita.putIfAbsent(ct.citaId, () => []).add(ct);
     }
@@ -100,7 +105,7 @@ class CitasService {
     final herrIds = citaHerrList.map((ch) => ch.herramientaId).toSet();
 
     final herramientasList = herrIds.isEmpty
-        ? <dynamic>[]
+        ? <Herramienta>[]
         : await (_db.select(_db.herramientas)
               ..where((h) => h.id.isIn(herrIds)))
             .get();
@@ -114,27 +119,27 @@ class CitasService {
       }
     }
 
-    // 4. Construir la lista final de CitaCalendario
+    // 4. Construir la lista final de ModelCitaCalendario
     return citasRaw.map((cita) {
       final cliente = mapaClientes[cita.clienteId];
-      final listaTareas = tareasPorCita[cita.id] ?? const [];
+      final listaTareas = tareasPorCita[cita.id] ?? const <CitaTarea>[];
       final primeraTarea = listaTareas.isNotEmpty ? listaTareas.first : null;
       final catalogoPrincipal =
           primeraTarea != null ? mapaCatalogo[primeraTarea.tareaId] : null;
 
       final nombreTarea = listaTareas.isEmpty
           ? 'Trabajo de jardinería'
-          : listaTareas.map((ct) => ct.nombreGuardado as String).join(' + ');
+          : listaTareas.map((ct) => ct.nombreGuardado).join(' + ');
 
       final sumaTareas = listaTareas.fold<double>(
         0.0,
-        (acc, ct) => acc + ((ct.precioGuardado as double?) ?? 0.0),
+        (acc, ct) => acc + (ct.precioGuardado ?? 0.0),
       );
       final extraRestos = cita.llevarRestos ? (cita.precioRestos ?? 0.0) : 0.0;
       final importe = cita.importeFinal ??
           (sumaTareas + extraRestos > 0 ? sumaTareas + extraRestos : null);
 
-      return CitaCalendario(
+      return ModelCitaCalendario(
         id: cita.id,
         clienteNombre: cliente?.nombre ?? 'Cliente sin nombre',
         clienteTelefono: cliente?.telefono,
@@ -159,6 +164,15 @@ class CitasService {
       EstadoCita.pendiente => EstadoCitaCalendario.pendiente,
       EstadoCita.terminadaSinCobrar => EstadoCitaCalendario.terminadaSinCobrar,
       EstadoCita.terminadaCobrada => EstadoCitaCalendario.terminadaCobrada,
+    };
+  }
+
+  EstadoCita _mapearEstadoHaciaDb(EstadoCitaCalendario estado) {
+    return switch (estado) {
+      EstadoCitaCalendario.pendiente => EstadoCita.pendiente,
+      EstadoCitaCalendario.terminadaSinCobrar => EstadoCita.terminadaSinCobrar,
+      EstadoCitaCalendario.terminadaCobrada => EstadoCita.terminadaCobrada,
+      EstadoCitaCalendario.cancelada => EstadoCita.pendiente,
     };
   }
 }

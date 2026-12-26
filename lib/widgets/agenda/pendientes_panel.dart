@@ -1,13 +1,18 @@
-import 'package:brote/models/cita_calendario.dart';
+import 'package:brote/models/models.dart';
 import 'package:brote/theme/theme.dart';
+import 'package:brote/widgets/agenda/agenda_fecha_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum AccionPendiente { reprogramar, realizada, cancelar }
 
-/// Variante 1: Barra compacta desplegable debajo del selector de semana
+// =============================================================================
+// BARRA DESPLEGABLE DE PENDIENTES ANTERIORES
+// =============================================================================
+
 class PendientesDesplegableBar extends StatefulWidget {
-  final List<CitaCalendario> pendientes;
-  final void Function(CitaCalendario cita, AccionPendiente accion) onAccion;
+  final List<ModelCitaCalendario> pendientes;
+  final void Function(ModelCitaCalendario cita, AccionPendiente accion)
+      onAccion;
 
   const PendientesDesplegableBar({
     super.key,
@@ -27,15 +32,12 @@ class _PendientesDesplegableBarState extends State<PendientesDesplegableBar> {
   Widget build(BuildContext context) {
     if (widget.pendientes.isEmpty) return const SizedBox.shrink();
 
-    const colorAmbar = Color(0xFFB45309);
-    const fondoSuave = Color(0xFFFFF8EB);
-
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
       decoration: BoxDecoration(
-        color: fondoSuave,
+        color: AppColors.ambarFondoSuave,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colorAmbar.withValues(alpha: 0.28)),
+        border: Border.all(color: AppColors.ambar.withValues(alpha: 0.28)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -48,9 +50,9 @@ class _PendientesDesplegableBarState extends State<PendientesDesplegableBar> {
               child: Row(
                 children: [
                   const Icon(
-                    Icons.error_outline_rounded,
+                    AppIcons.avisoPendientes,
                     size: 18,
-                    color: colorAmbar,
+                    color: AppColors.ambar,
                   ),
                   const SizedBox(width: 8),
                   const Expanded(
@@ -61,7 +63,7 @@ class _PendientesDesplegableBarState extends State<PendientesDesplegableBar> {
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF451A03),
+                        color: AppColors.ambarTextoOscuro,
                       ),
                     ),
                   ),
@@ -71,7 +73,7 @@ class _PendientesDesplegableBarState extends State<PendientesDesplegableBar> {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: colorAmbar.withValues(alpha: 0.16),
+                      color: AppColors.ambar.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -79,7 +81,7 @@ class _PendientesDesplegableBarState extends State<PendientesDesplegableBar> {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: colorAmbar,
+                        color: AppColors.ambar,
                       ),
                     ),
                   ),
@@ -89,24 +91,25 @@ class _PendientesDesplegableBarState extends State<PendientesDesplegableBar> {
                         ? Icons.keyboard_arrow_up
                         : Icons.keyboard_arrow_down,
                     size: 20,
-                    color: colorAmbar,
+                    color: AppColors.ambar,
                   ),
                 ],
               ),
             ),
           ),
           if (_expandido) ...[
-            Divider(height: 1, color: colorAmbar.withValues(alpha: 0.2)),
+            Divider(height: 1, color: AppColors.ambar.withValues(alpha: 0.2)),
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 220),
               child: ListView.separated(
                 shrinkWrap: true,
                 padding: const EdgeInsets.all(8),
                 itemCount: widget.pendientes.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 6),
+                separatorBuilder: (_, _) => const SizedBox(height: 6),
                 itemBuilder: (context, i) => _PendienteItemCard(
                   cita: widget.pendientes[i],
-                  onAccion: (accion) => widget.onAccion(widget.pendientes[i], accion),
+                  onAccion: (accion) =>
+                      widget.onAccion(widget.pendientes[i], accion),
                 ),
               ),
             ),
@@ -117,7 +120,10 @@ class _PendientesDesplegableBarState extends State<PendientesDesplegableBar> {
   }
 }
 
-/// Variante 2: Chip pequeño para colocar en la barra superior
+// =============================================================================
+// CHIP COMPACTO PARA LA BARRA SUPERIOR
+// =============================================================================
+
 class PendientesChipBoton extends StatelessWidget {
   final int cantidad;
   final VoidCallback onTap;
@@ -132,9 +138,8 @@ class PendientesChipBoton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (cantidad == 0) return const SizedBox.shrink();
 
-    const colorAmbar = Color(0xFFB45309);
     return Material(
-      color: const Color(0xFFFFF4DC),
+      color: AppColors.ambarChipFondo,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
@@ -143,15 +148,15 @@ class PendientesChipBoton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: colorAmbar.withValues(alpha: 0.35)),
+            border: Border.all(color: AppColors.ambar.withValues(alpha: 0.35)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(
-                Icons.error_outline_rounded,
+                AppIcons.avisoPendientes,
                 size: 16,
-                color: colorAmbar,
+                color: AppColors.ambar,
               ),
               const SizedBox(width: 4),
               Text(
@@ -159,7 +164,7 @@ class PendientesChipBoton extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.bold,
-                  color: colorAmbar,
+                  color: AppColors.ambar,
                 ),
               ),
             ],
@@ -170,11 +175,15 @@ class PendientesChipBoton extends StatelessWidget {
   }
 }
 
-/// Bottom Sheet que se abre al pulsar el botón pequeño de la Variante 2
+// =============================================================================
+// BOTTOM SHEET DE PENDIENTES ANTERIORES
+// =============================================================================
+
 Future<void> mostrarSheetPendientes({
   required BuildContext context,
-  required List<CitaCalendario> Function() obtenerPendientes,
-  required void Function(CitaCalendario cita, AccionPendiente accion) onAccion,
+  required List<ModelCitaCalendario> Function() obtenerPendientes,
+  required void Function(ModelCitaCalendario cita, AccionPendiente accion)
+      onAccion,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -194,8 +203,8 @@ Future<void> mostrarSheetPendientes({
                 Row(
                   children: [
                     const Icon(
-                      Icons.error_outline_rounded,
-                      color: Color(0xFFB45309),
+                      AppIcons.avisoPendientes,
+                      color: AppColors.ambar,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -212,7 +221,7 @@ Future<void> mostrarSheetPendientes({
                 Text(
                   'Trabajos de días anteriores que siguen sin cerrar.',
                   style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                        color: Colors.black54,
+                        color: AppColors.textoSecundario,
                       ),
                 ),
                 const SizedBox(height: 12),
@@ -222,7 +231,7 @@ Future<void> mostrarSheetPendientes({
                     child: Center(
                       child: Text(
                         'Todo al día. No quedan tareas sin cerrar.',
-                        style: TextStyle(color: Colors.black54),
+                        style: TextStyle(color: AppColors.textoSecundario),
                       ),
                     ),
                   )
@@ -234,7 +243,7 @@ Future<void> mostrarSheetPendientes({
                     child: ListView.separated(
                       shrinkWrap: true,
                       itemCount: lista.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (_, i) {
                         final cita = lista[i];
                         return _PendienteItemCard(
@@ -259,13 +268,12 @@ Future<void> mostrarSheetPendientes({
   );
 }
 
-class _PendienteItemCard extends StatelessWidget {
-  static const _meses = [
-    'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-    'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
-  ];
+// =============================================================================
+// TARJETA INDIVIDUAL DE CITA PENDIENTE
+// =============================================================================
 
-  final CitaCalendario cita;
+class _PendienteItemCard extends StatelessWidget {
+  final ModelCitaCalendario cita;
   final ValueChanged<AccionPendiente> onAccion;
 
   const _PendienteItemCard({
@@ -276,14 +284,14 @@ class _PendienteItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final paleta = TareaPaleta.resolver(cita.color);
-    final fecha = '${cita.inicio.day} ${_meses[cita.inicio.month - 1]}';
+    final fecha = AgendaFechaUtils.diaCortoConMes(cita.inicio);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.superficie,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.bordeSuave),
       ),
       child: Row(
         children: [
@@ -315,7 +323,10 @@ class _PendienteItemCard extends StatelessWidget {
                   '${cita.tareaNombre} · $fecha',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textoSecundario,
+                  ),
                 ),
               ],
             ),
@@ -330,7 +341,7 @@ class _PendienteItemCard extends StatelessWidget {
                 child: ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.calendar_month_outlined, size: 20),
+                  leading: Icon(AppIcons.reprogramar, size: 20),
                   title: Text('Reprogramar'),
                 ),
               ),
@@ -348,7 +359,7 @@ class _PendienteItemCard extends StatelessWidget {
                 child: ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.cancel_outlined, size: 20),
+                  leading: Icon(AppIcons.estadoCancelada, size: 20),
                   title: Text('Cancelar'),
                 ),
               ),
