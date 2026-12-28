@@ -16,12 +16,14 @@ class CalendarioDiaView extends StatelessWidget {
   final DateTime dia;
   final List<ModelCitaCalendario> citas;
   final ValueChanged<ModelCitaCalendario>? onCitaTap;
+  final ValueChanged<DateTime>? onHuecoTap;
 
   const CalendarioDiaView({
     super.key,
     required this.dia,
     required this.citas,
     this.onCitaTap,
+    this.onHuecoTap,
   });
 
   (int, int) _calcularRangoHoras(List<ModelCitaCalendario> citasDia) {
@@ -54,12 +56,14 @@ class CalendarioDiaView extends StatelessWidget {
         _ResumenDiaBar(dia: dia, citasDia: citasDia),
         Expanded(
           child: _LineaHorariaDia(
+            dia: dia,
             citasDia: citasDia,
             horaInicio: horaInicio,
             horaFin: horaFin,
             altoHora: altoHora,
             anchoColumnaHoras: anchoColumnaHoras,
             onCitaTap: onCitaTap,
+            onHuecoTap: onHuecoTap,
           ),
         ),
       ],
@@ -86,7 +90,7 @@ class _ResumenDiaBar extends StatelessWidget {
     final totalCasas = citasDia.length;
     final textoResumen = totalCasas == 0
         ? 'Día libre'
-        : '${AgendaFechaUtils.formatearHoras(totalHoras)} · $totalCasas ${totalCasas == 1 ? 'casa' : 'casas'}';
+        : '${AgendaFechaUtils.formatearHoras(totalHoras)} · $totalCasas${totalCasas == 1 ? 'casa' : 'casas'}';
 
     return Container(
       width: double.infinity,
@@ -129,20 +133,24 @@ class _ResumenDiaBar extends StatelessWidget {
 // =============================================================================
 
 class _LineaHorariaDia extends StatelessWidget {
+  final DateTime dia;
   final List<ModelCitaCalendario> citasDia;
   final int horaInicio;
   final int horaFin;
   final double altoHora;
   final double anchoColumnaHoras;
   final ValueChanged<ModelCitaCalendario>? onCitaTap;
+  final ValueChanged<DateTime>? onHuecoTap;
 
   const _LineaHorariaDia({
+    required this.dia,
     required this.citasDia,
     required this.horaInicio,
     required this.horaFin,
     required this.altoHora,
     required this.anchoColumnaHoras,
     this.onCitaTap,
+    this.onHuecoTap,
   });
 
   @override
@@ -167,8 +175,11 @@ class _LineaHorariaDia extends StatelessWidget {
               child: Stack(
                 children: [
                   _LineasHorariasDia(
+                    dia: dia,
+                    horaInicio: horaInicio,
                     totalHoras: totalHoras,
                     altoHora: altoHora,
+                    onHuecoTap: onHuecoTap,
                   ),
                   ...citasDia.map((cita) {
                     return _BloqueCitaDia(
@@ -228,26 +239,39 @@ class _ColumnaHorasDia extends StatelessWidget {
 }
 
 class _LineasHorariasDia extends StatelessWidget {
+  final DateTime dia;
+  final int horaInicio;
   final int totalHoras;
   final double altoHora;
+  final ValueChanged<DateTime>? onHuecoTap;
 
   const _LineasHorariasDia({
+    required this.dia,
+    required this.horaInicio,
     required this.totalHoras,
     required this.altoHora,
+    this.onHuecoTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       children: List.generate(totalHoras, (i) {
+        final fechaHora = DateTime(dia.year, dia.month, dia.day, horaInicio + i);
         return Positioned(
           top: i * altoHora,
           left: 0,
           right: 0,
-          child: const Divider(
-            height: 1,
-            thickness: 1,
-            color: AppColors.bordeSuave,
+          height: altoHora,
+          child: InkWell(
+            onTap: onHuecoTap == null ? null : () => onHuecoTap!(fechaHora),
+            child: Container(
+              decoration: const BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: AppColors.bordeSuave, width: 1),
+                ),
+              ),
+            ),
           ),
         );
       }),
@@ -415,7 +439,7 @@ class _InfoCitaDia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final horario =
-        '${AgendaFechaUtils.hora(cita.inicio)} – ${AgendaFechaUtils.hora(cita.fin)}';
+        '${AgendaFechaUtils.hora(cita.inicio)} –${AgendaFechaUtils.hora(cita.fin)}';
     final mostrarExtras = altoDisponible >= 74;
     final mostrarHerramientas =
         altoDisponible >= 104 && cita.herramientas.isNotEmpty;
@@ -444,7 +468,7 @@ class _InfoCitaDia extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Text(
-          '${cita.tareaNombre} · $horario',
+          '${cita.tareaNombre} ·$horario',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(

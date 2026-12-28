@@ -53,6 +53,11 @@ class CitasProvider extends ChangeNotifier {
     }
   }
 
+  /// Obtiene los datos completos de una cita para abrir el formulario en edición.
+  Future<ModelNuevaCita?> obtenerCitaParaEdicion(int citaId) {
+    return _service.obtenerParaEdicion(citaId);
+  }
+
   /// Inserta una cita nueva en BD y recarga el mes visible.
   Future<int> agregarCita(ModelNuevaCita cita) async {
     final citaId = await _service.insertar(cita);
@@ -63,6 +68,22 @@ class CitasProvider extends ChangeNotifier {
   /// Inserta varias jornadas en BD en una sola transacción y recarga el mes visible.
   Future<void> agregarCitas(List<ModelNuevaCita> citas) async {
     await _service.insertarVarias(citas);
+    await cargarMes(_mesCargado, forzar: true);
+  }
+
+  /// Actualiza una cita existente en BD y recarga el mes visible.
+  Future<void> editarCita(int citaId, ModelNuevaCita cita) async {
+    await _service.actualizar(citaId, cita);
+    await cargarMes(_mesCargado, forzar: true);
+  }
+
+  /// Mueve una cita a una nueva fecha/hora en BD y recarga el mes visible.
+  Future<void> reprogramarCita(
+    int citaId,
+    DateTime nuevaInicio,
+    DateTime nuevaFin,
+  ) async {
+    await _service.reprogramar(citaId, nuevaInicio, nuevaFin);
     await cargarMes(_mesCargado, forzar: true);
   }
 
@@ -79,4 +100,10 @@ class CitasProvider extends ChangeNotifier {
 
     await cargarMes(_mesCargado, forzar: true);
   }
-}
+
+  /// Elimina una cita en BD y refresca memoria.
+  Future<void> eliminarCita(int citaId) async {
+    await _service.eliminarCita(citaId);
+    await cargarMes(_mesCargado, forzar: true);
+  }
+} 

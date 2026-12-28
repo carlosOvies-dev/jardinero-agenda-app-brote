@@ -25,25 +25,56 @@ class CalendarioMesView extends StatelessWidget {
     final citasDiaSeleccionado =
         AgendaFechaUtils.citasDelDia(citas, diaSeleccionado);
 
-    return Column(
-      children: [
-        const _CabeceraSemanaMes(),
-        _RejillaMensual(
-          mesVisible: DateTime(diaSeleccionado.year, diaSeleccionado.month),
-          diaSeleccionado: diaSeleccionado,
-          citas: citas,
-          onDiaTap: onDiaSeleccionado,
+    return CustomScrollView(
+      slivers: [
+        const SliverToBoxAdapter(child: _CabeceraSemanaMes()),
+        SliverToBoxAdapter(
+          child: _RejillaMensual(
+            mesVisible: DateTime(diaSeleccionado.year, diaSeleccionado.month),
+            diaSeleccionado: diaSeleccionado,
+            citas: citas,
+            onDiaTap: onDiaSeleccionado,
+          ),
         ),
-        const Divider(height: 1, color: AppColors.bordeSuave),
-        Expanded(
-          child: _PanelResumenDia(
+        const SliverToBoxAdapter(
+          child: Divider(height: 1, color: AppColors.bordeSuave),
+        ),
+        SliverToBoxAdapter(
+          child: _CabeceraResumenDia(
             dia: diaSeleccionado,
             citasDia: citasDiaSeleccionado,
             onAbrirDia:
                 onAbrirDia == null ? null : () => onAbrirDia!(diaSeleccionado),
-            onCitaTap: onCitaTap,
           ),
         ),
+        if (citasDiaSeleccionado.isEmpty)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text(
+                  'Día libre',
+                  style: TextStyle(color: AppColors.textoSecundario),
+                ),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+            sliver: SliverList.separated(
+              itemCount: citasDiaSeleccionado.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, i) {
+                final cita = citasDiaSeleccionado[i];
+                return _TarjetaCitaResumen(
+                  cita: cita,
+                  onTap: onCitaTap == null ? null : () => onCitaTap!(cita),
+                );
+              },
+            ),
+          ),
       ],
     );
   }
@@ -240,86 +271,59 @@ class _CeldaDiaMes extends StatelessWidget {
 }
 
 // =============================================================================
-// PANEL INFERIOR: RESUMEN DEL DÍA SELECCIONADO
+// CABECERA Y TARJETAS DEL DÍA SELECCIONADO
 // =============================================================================
 
-class _PanelResumenDia extends StatelessWidget {
+class _CabeceraResumenDia extends StatelessWidget {
   final DateTime dia;
   final List<ModelCitaCalendario> citasDia;
   final VoidCallback? onAbrirDia;
-  final ValueChanged<ModelCitaCalendario>? onCitaTap;
 
-  const _PanelResumenDia({
+  const _CabeceraResumenDia({
     required this.dia,
     required this.citasDia,
     this.onAbrirDia,
-    this.onCitaTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final totalHoras = AgendaFechaUtils.horasTotales(citasDia);
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AgendaFechaUtils.tituloDia(dia),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    Text(
-                      citasDia.isEmpty
-                          ? 'Sin trabajos programados'
-                          : '${citasDia.length} ${citasDia.length == 1 ? 'cita' : 'citas'} ·${AgendaFechaUtils.formatearHoras(totalHoras)}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppColors.textoSecundario,
-                          ),
-                    ),
-                  ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AgendaFechaUtils.tituloDia(dia),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                 ),
-              ),
-              if (onAbrirDia != null)
-                TextButton.icon(
-                  onPressed: onAbrirDia,
-                  icon: const Icon(Icons.view_day_outlined, size: 17),
-                  label: const Text('Ver día'),
+                Text(
+                  citasDia.isEmpty
+                      ? 'Sin trabajos programados'
+                      : '${citasDia.length} ${citasDia.length == 1 ? 'cita' : 'citas'} · ${AgendaFechaUtils.formatearHoras(totalHoras)}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textoSecundario,
+                      ),
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: citasDia.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Día libre',
-                    style: TextStyle(color: AppColors.textoSecundario),
-                  ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
-                  itemCount: citasDia.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, i) {
-                    final cita = citasDia[i];
-                    return _TarjetaCitaResumen(
-                      cita: cita,
-                      onTap: onCitaTap == null ? null : () => onCitaTap!(cita),
-                    );
-                  },
-                ),
-        ),
-      ],
+          if (onAbrirDia != null)
+            TextButton.icon(
+              onPressed: onAbrirDia,
+              icon: const Icon(Icons.view_day_outlined, size: 17),
+              label: const Text('Ver día'),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -338,7 +342,7 @@ class _TarjetaCitaResumen extends StatelessWidget {
     final paleta = TareaPaleta.resolver(cita.color);
     final esCobrada = cita.estado == EstadoCitaCalendario.terminadaCobrada;
     final horario =
-        '${AgendaFechaUtils.hora(cita.inicio)} –${AgendaFechaUtils.hora(cita.fin)}';
+        '${AgendaFechaUtils.hora(cita.inicio)} – ${AgendaFechaUtils.hora(cita.fin)}';
 
     return Material(
       color: paleta.fondo,
@@ -374,7 +378,7 @@ class _TarjetaCitaResumen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${cita.tareaNombre} ·$horario',
+                        '${cita.tareaNombre} · $horario',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

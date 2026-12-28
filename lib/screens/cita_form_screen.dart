@@ -3,6 +3,7 @@ import 'package:brote/providers/citas_provider.dart';
 import 'package:brote/providers/clientes_provider.dart';
 import 'package:brote/providers/herramientas_provider.dart';
 import 'package:brote/providers/tareas_provider.dart';
+import 'package:brote/theme/theme.dart';
 import 'package:brote/widgets/agenda/agenda_fecha_utils.dart';
 import 'package:brote/widgets/citas/cita_ayudantes_section.dart';
 import 'package:brote/widgets/citas/cita_cliente_tareas_section.dart';
@@ -25,9 +26,11 @@ class _CitaFormScreenState extends State<CitaFormScreen> {
   final _totalCtrl = TextEditingController();
 
   bool _inicializado = false;
+  bool _cargandoEdicion = false;
   bool _guardando = false;
   bool _totalEditadoManual = false;
 
+  int? _citaIdEdicion;
   ModelCliente? _clienteSeleccionado;
   final Set<int> _tareasIds = {};
   final Set<int> _herramientaIds = {};
@@ -36,6 +39,8 @@ class _CitaFormScreenState extends State<CitaFormScreen> {
   bool _llevarRestos = false;
   bool _llevaAyudantes = false;
 
+  bool get _esEdicion => _citaIdEdicion != null;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -43,6 +48,13 @@ class _CitaFormScreenState extends State<CitaFormScreen> {
     _inicializado = true;
 
     final arg = ModalRoute.of(context)?.settings.arguments;
+    if (arg is int) {
+      _citaIdEdicion = arg;
+      _cargandoEdicion = true;
+      _cargarDatosEdicion(arg);
+      return;
+    }
+
     final inicio = arg is DateTime
         ? arg
         : DateTime(
@@ -53,6 +65,63 @@ class _CitaFormScreenState extends State<CitaFormScreen> {
             0,
           );
     _jornadas.add(CitaJornada(fechaInicio: inicio, duracionMin: 60));
+  }
+
+  Future<void> _cargarDatosEdicion(int citaId) async {
+    final citasProv = Provider.of<CitasProvider>(context, listen: false);
+    final clientesProv = Provider.of<ClientesProvider>(context, listen: false);
+
+    final datos = await citasProv.obtenerCitaParaEdicion(citaId);
+    if (!mounted) return;
+
+    if (datos == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se encontró la cita a editar.')),
+      );
+      Navigator.of(context).pop();
+      return;
+    }
+
+    final duracionMin = datos.fechaFin.difference(datos.fechaInicio).inMinutes;
+
+    setState(() {
+      _clienteSeleccionado = _buscarCliente(
+        clientesProv.clientes,
+        datos.clienteId,
+      );
+      _tareasIds
+        ..clear()
+        ..addAll(datos.tareas.map((t) => t.tareaId));
+      _herramientaIds
+        ..clear()
+        ..addAll(datos.herramientaIds);
+      _jornadas
+        ..clear()
+        ..add(
+          CitaJornada(
+            fechaInicio: datos.fechaInicio,
+            duracionMin: duracionMin >= 15 ? duracionMin : 60,
+          ),
+        );
+      _llevarRestos = datos.llevarRestos;
+      _precioRestosCtrl.text =
+          datos.precioRestos != null && datos.precioRestos! > 0
+              ? AgendaFechaUtils.formatearNumero(datos.precioRestos!)
+              : '';
+      _notasCtrl.text = datos.notas ?? '';
+      if (datos.importeFinal != null && datos.importeFinal! > 0) {
+        _totalCtrl.text = AgendaFechaUtils.formatearNumero(datos.importeFinal!);
+        _totalEditadoManual = true;
+      }
+      _cargandoEdicion = false;
+    });
+  }
+
+  ModelCliente? _buscarCliente(List<ModelCliente> clientes, int clienteId) {
+    for (final c in clientes) {
+      if (c.id == clienteId) return c;
+    }
+    return null;
   }
 
   @override
@@ -71,80 +140,135 @@ class _CitaFormScreenState extends State<CitaFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Nueva cita'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        children: [
-          CitaClienteTareasSection(
-            clientes: clientes,
-            catalogoTareas: tareas,
-            clienteSeleccionado: _clienteSeleccionado,
-            tareasSeleccionadasIds: _tareasIds,
-            onClienteChanged: (cliente) =>
-                _seleccionarCliente(cliente, tareas),
-            onToggleTarea: (tareaId) => _toggleTarea(tareaId, tareas),
-          ),
-          const Divider(height: 28),
-          CitaHorarioSection(
-            jornadas: _jornadas,
-            onJornadaChanged: (index, nueva) {
-              setState(() => _jornadas[index] = nueva);
-            },
-            onAgregarJornada: _agregarJornada,
-            onEliminarJornada: (index) {
-              if (_jornadas.length <= 1) return;
-              setState(() => _jornadas.removeAt(index));
-            },
-          ),
-          const Divider(height: 28),
-          CitaHerramientasSection(
-            herramientas: herramientas,
-            herramientaIdsSeleccionadas: _herramientaIds,
-            llevarRestos: _llevarRestos,
-            precioRestosCtrl: _precioRestosCtrl,
-            onToggleHerramienta: _toggleHerramienta,
-            onLlevarRestosChanged: (activo) {
-              setState(() => _llevarRestos = activo);
-              _recalcularTotalSiAuto(tareas);
-            },
-            onPrecioRestosChanged: () => _recalcularTotalSiAuto(tareas),
-          ),
-          const Divider(height: 28),
-          CitaAyudantesSection(
-            llevaAyudantes: _llevaAyudantes,
-            onChanged: (v) => setState(() => _llevaAyudantes = v),
-          ),
-          const Divider(height: 28),
-          Text(
-            '5. NOTAS DE LA VISITA',
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _notasCtrl,
-            maxLines: 3,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              hintText: 'Ej. Traer bolsas grandes, avisar 10 min antes...',
-              border: OutlineInputBorder(),
+        title: Text(_esEdicion ? 'Editar cita' : 'Nueva cita'),
+        actions: [
+          if (_esEdicion && !_cargandoEdicion)
+            IconButton(
+              tooltip: 'Eliminar cita',
+              onPressed: _guardando ? null : _confirmarEliminar,
+              icon: const Icon(
+                Icons.delete_outline,
+                color: AppColors.estadoPeligro,
+              ),
             ),
-          ),
         ],
       ),
-      bottomNavigationBar: CitaTotalBar(
-        totalCtrl: _totalCtrl,
-        resumenCobro: _construirResumenCobro(),
-        onTotalChanged: () => _totalEditadoManual = true,
-        guardando: _guardando,
-        onGuardar: () => _guardarCita(tareas),
-      ),
+      body: _cargandoEdicion
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+              children: [
+                CitaClienteTareasSection(
+                  clientes: clientes,
+                  catalogoTareas: tareas,
+                  clienteSeleccionado: _clienteSeleccionado,
+                  tareasSeleccionadasIds: _tareasIds,
+                  onClienteChanged: (cliente) =>
+                      _seleccionarCliente(cliente, tareas),
+                  onToggleTarea: (tareaId) => _toggleTarea(tareaId, tareas),
+                ),
+                const Divider(height: 28),
+                CitaHorarioSection(
+                  jornadas: _jornadas,
+                  onJornadaChanged: (index, nueva) {
+                    setState(() => _jornadas[index] = nueva);
+                  },
+                  onAgregarJornada: _agregarJornada,
+                  onEliminarJornada: (index) {
+                    if (_jornadas.length <= 1) return;
+                    setState(() => _jornadas.removeAt(index));
+                  },
+                ),
+                const Divider(height: 28),
+                CitaHerramientasSection(
+                  herramientas: herramientas,
+                  herramientaIdsSeleccionadas: _herramientaIds,
+                  llevarRestos: _llevarRestos,
+                  precioRestosCtrl: _precioRestosCtrl,
+                  onToggleHerramienta: _toggleHerramienta,
+                  onLlevarRestosChanged: (activo) {
+                    setState(() => _llevarRestos = activo);
+                    _recalcularTotalSiAuto(tareas);
+                  },
+                  onPrecioRestosChanged: () => _recalcularTotalSiAuto(tareas),
+                ),
+                const Divider(height: 28),
+                CitaAyudantesSection(
+                  llevaAyudantes: _llevaAyudantes,
+                  onChanged: (v) => setState(() => _llevaAyudantes = v),
+                ),
+                const Divider(height: 28),
+                Text(
+                  '5. NOTAS DE LA VISITA',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _notasCtrl,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'Ej. Traer bolsas grandes, avisar 10 min antes...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+      bottomNavigationBar: _cargandoEdicion
+          ? null
+          : CitaTotalBar(
+              totalCtrl: _totalCtrl,
+              resumenCobro: _construirResumenCobro(),
+              onTotalChanged: () => _totalEditadoManual = true,
+              guardando: _guardando,
+              onGuardar: () => _guardarCita(tareas),
+            ),
     );
   }
 
   // ===========================================================================
-  // LÓGICA DE SELECCIÓN, JORNADAS, CÁLCULO Y GUARDADO
+  // LÓGICA DE SELECCIÓN, JORNADAS, CÁLCULO, GUARDADO Y BORRADO
   // ===========================================================================
+
+  Future<void> _confirmarEliminar() async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar cita'),
+        content: Text(
+          '¿Seguro que quieres eliminar esta cita'
+          '${_clienteSeleccionado != null ? ' de ${_clienteSeleccionado!.nombre}' : ''}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.estadoPeligro,
+            ),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true || !mounted) return;
+
+    setState(() => _guardando = true);
+    try {
+      await Provider.of<CitasProvider>(context, listen: false)
+          .eliminarCita(_citaIdEdicion!);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } finally {
+      if (mounted) {
+        setState(() => _guardando = false);
+      }
+    }
+  }
 
   void _agregarJornada() {
     final ultima = _jornadas.last;
@@ -354,8 +478,15 @@ class _CitaFormScreenState extends State<CitaFormScreen> {
         );
       }
 
-      await Provider.of<CitasProvider>(context, listen: false)
-          .agregarCitas(citasAGuardar);
+      final citasProv = Provider.of<CitasProvider>(context, listen: false);
+      if (_esEdicion) {
+        await citasProv.editarCita(_citaIdEdicion!, citasAGuardar.first);
+        if (citasAGuardar.length > 1) {
+          await citasProv.agregarCitas(citasAGuardar.sublist(1));
+        }
+      } else {
+        await citasProv.agregarCitas(citasAGuardar);
+      }
 
       if (!mounted) return;
       Navigator.of(context).pop(true);

@@ -12,6 +12,7 @@ Future<void> mostrarDetalleCitaSheet({
   required ValueChanged<EstadoCitaCalendario> onCambiarEstado,
   required VoidCallback onReprogramar,
   VoidCallback? onEditar,
+  VoidCallback? onEliminar,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -34,6 +35,12 @@ Future<void> mostrarDetalleCitaSheet({
               Navigator.pop(ctx);
               onEditar();
             },
+      onEliminar: onEliminar == null
+          ? null
+          : () {
+              Navigator.pop(ctx);
+              onEliminar();
+            },
     ),
   );
 }
@@ -43,12 +50,14 @@ class _CitaDetalleSheet extends StatelessWidget {
   final ValueChanged<EstadoCitaCalendario> onCambiarEstado;
   final VoidCallback onReprogramar;
   final VoidCallback? onEditar;
+  final VoidCallback? onEliminar;
 
   const _CitaDetalleSheet({
     required this.cita,
     required this.onCambiarEstado,
     required this.onReprogramar,
     this.onEditar,
+    this.onEliminar,
   });
 
   Future<void> _abrirMaps(BuildContext context) async {
@@ -59,6 +68,39 @@ class _CitaDetalleSheet extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No se pudo abrir Google Maps.')),
       );
+    }
+  }
+
+  Future<void> _confirmarEliminar(BuildContext context) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar cita'),
+        content: Text(
+          '¿Seguro que quieres eliminar la cita de ${cita.clienteNombre}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.estadoPeligro,
+            ),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar == true) {
+      if (onEliminar != null) {
+        onEliminar!();
+      } else {
+        onCambiarEstado(EstadoCitaCalendario.cancelada);
+      }
     }
   }
 
@@ -256,6 +298,15 @@ class _CitaDetalleSheet extends StatelessWidget {
                     icon: const Icon(Icons.edit_outlined, size: 18),
                     label: const Text('Editar'),
                   ),
+                IconButton(
+                  tooltip: 'Eliminar cita',
+                  onPressed: () => _confirmarEliminar(context),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    size: 20,
+                    color: AppColors.estadoPeligro,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -476,8 +527,7 @@ class _CitaDetalleSheet extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () =>
-                          onCambiarEstado(EstadoCitaCalendario.cancelada),
+                      onPressed: () => _confirmarEliminar(context),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.estadoPeligro,
                       ),
