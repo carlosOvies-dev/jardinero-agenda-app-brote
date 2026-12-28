@@ -26,6 +26,7 @@ class PendientesDesplegableBar extends StatefulWidget {
 }
 
 class _PendientesDesplegableBarState extends State<PendientesDesplegableBar> {
+  static const double _alturaMaximaLista = 170;
   bool _expandido = false;
 
   @override
@@ -100,7 +101,7 @@ class _PendientesDesplegableBarState extends State<PendientesDesplegableBar> {
           if (_expandido) ...[
             Divider(height: 1, color: AppColors.ambar.withValues(alpha: 0.2)),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 220),
+              constraints: const BoxConstraints(maxHeight: _alturaMaximaLista),
               child: ListView.separated(
                 shrinkWrap: true,
                 padding: const EdgeInsets.all(8),
